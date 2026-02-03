@@ -19,7 +19,7 @@ const Footer = () => {
             </div>
             <div className="text-[#64748B]">
               <ul className="flex flex-col gap-2">
-                <li className="font-bold italic text-[#1E3A5F]">Quick Links</li>
+                <li className="font-bold  text-[#1E3A5F]">Quick Links</li>
                 <li className="hover:underline">
                   <NavLink to="/" onClick={scrollToTop}>
                     Home
@@ -38,26 +38,24 @@ const Footer = () => {
             {/* For Customers or Owners according to account type */}
             <div className="text-[#64748B]">
               <ul className="flex flex-col gap-2">
-                <li className="font-bold italic text-[#1E3A5F]">
-                  For Customers/Owners
+                <li className="font-bold  text-[#1E3A5F]">For Customer</li>
+                <li className="hover:underline">
+                  <NavLink>Browse Vehicles</NavLink>
                 </li>
                 <li className="hover:underline">
-                  <NavLink>Browse Vehicles/List Your Vehicle</NavLink>
+                  <NavLink>My Bookings</NavLink>
                 </li>
                 <li className="hover:underline">
-                  <NavLink>My Bookings/Owner Dashboard</NavLink>
-                </li>
-                <li className="hover:underline">
-                  <NavLink>Favoritites/Earnings</NavLink>
+                  <NavLink>Favourites</NavLink>
                 </li>
                 <li>
-                  <NavLink>How to Book/Host Guide</NavLink>
+                  <NavLink>How to Book</NavLink>
                 </li>
               </ul>
             </div>
             <div className="text-[#64748B]">
               <ul className="flex flex-col gap-2">
-                <li className="font-bold italic text-[#1E3A5F]">Support</li>
+                <li className="font-bold  text-[#1E3A5F]">Support</li>
                 <li className="hover:underline">
                   <NavLink to="/faq" onClick={scrollToTop}>
                     FAQ
