@@ -67,7 +67,7 @@ const VehicleDetails = () => {
                     ›
                   </button>
 
-                  <div className="absolute bottom-3 right-3 rounded-md bg-slate-900/70 px-2 py-1 text-xs text-white">
+                  <div className="absolute bottom-3 right-3 rounded-md bg-[#1E3A5F]/70 px-2 py-1 text-xs text-white">
                     1 / 13
                   </div>
                 </div>
@@ -81,10 +81,10 @@ const VehicleDetails = () => {
                         type="button"
                         onClick={() => setActiveThumb(t.id)}
                         className={[
-                          "min-w-[84px] rounded-lg border px-3 py-2 text-xs font-medium",
+                          "min-w-21 rounded-lg border px-3 py-2 text-xs font-medium",
                           activeThumb === t.id
-                            ? "border-slate-900 bg-slate-900 text-white"
-                            : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
+                            ? "border-[#1E3A5F] bg-[#1E3A5F] text-white"
+                            : "border-slate-200 bg-white text-[#1E3A5F] hover:bg-slate-50",
                         ].join(" ")}
                       >
                         {t.label}
@@ -105,10 +105,10 @@ const VehicleDetails = () => {
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <div className="inline-flex items-center gap-2 rounded-md bg-rose-50 px-2 py-1 text-xs font-semibold text-rose-700">
+                    <div className="inline-flex items-center gap-2 rounded-md bg-[#FF6D3A]/30 px-2 py-1 text-xs font-semibold text-[#FF6D3A]">
                       Popular
                     </div>
-                    <h1 className="mt-2 text-2xl font-semibold text-slate-900">
+                    <h1 className="mt-2 text-2xl font-semibold text-[#1E3A5F]">
                       Toyota Land Cruiser Prado
                     </h1>
                     <p className="mt-1 text-sm text-slate-500">
@@ -117,7 +117,7 @@ const VehicleDetails = () => {
                   </div>
 
                   <div className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                    <span className="text-sm font-semibold text-slate-900">
+                    <span className="text-sm font-semibold text-[#1E3A5F]">
                       4.8
                     </span>
                     <span className="text-amber-500">★★★★★</span>
@@ -130,7 +130,7 @@ const VehicleDetails = () => {
 
               {/* Specifications */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Specifications
                 </h2>
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -141,9 +141,10 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
+              {/* Will add later in future */}
               {/* About
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   About This Vehicle
                 </h2>
                 <p className="mt-3 text-sm leading-6 text-slate-600">
@@ -154,7 +155,7 @@ const VehicleDetails = () => {
                 </p>
                 <button
                   type="button"
-                  className="mt-3 text-sm font-semibold text-rose-600 hover:underline"
+                  className="mt-3 text-sm font-semibold text-[#FF6D3A] hover:underline"
                 >
                   Read more →
                 </button>
@@ -162,16 +163,16 @@ const VehicleDetails = () => {
 
               {/* Owner */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Vehicle Owner
                 </h2>
                 <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="h-10 w-10 rounded-full bg-slate-900 text-white grid place-items-center text-sm font-semibold">
+                    <div className="h-10 w-10 rounded-full bg-[#1E3A5F] text-white grid place-items-center text-sm font-semibold">
                       RT
                     </div>
                     <div>
-                      <div className="text-sm font-semibold text-slate-900">
+                      <div className="text-sm font-semibold text-[#1E3A5F]">
                         Rajesh Transport Services
                       </div>
                       <div className="text-xs text-slate-500">
@@ -190,14 +191,14 @@ const VehicleDetails = () => {
 
               {/* Reviews */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Customer Reviews
                 </h2>
 
                 <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-12">
                   <div className="sm:col-span-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
                     <div className="flex items-end gap-2">
-                      <div className="text-3xl font-semibold text-slate-900">
+                      <div className="text-3xl font-semibold text-[#1E3A5F]">
                         4.8
                       </div>
                       <div className="pb-1 text-amber-500">★★★★★</div>
@@ -229,16 +230,16 @@ const VehicleDetails = () => {
                   />
                 </div>
               </div>
-
+              {/* Will at later in future */}
               {/* Similar */}
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              {/* <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[#1E3A5F]">
                     Similar Vehicles You May Like
                   </h2>
                   <button
                     type="button"
-                    className="text-sm font-semibold text-rose-600 hover:underline"
+                    className="text-sm font-semibold text-[#FF6D3A] hover:underline"
                   >
                     View All →
                   </button>
@@ -254,18 +255,18 @@ const VehicleDetails = () => {
                         Image
                       </div>
                       <div className="p-3">
-                        <div className="text-sm font-semibold text-slate-900">
+                        <div className="text-sm font-semibold text-[#1E3A5F]">
                           {v.name}
                         </div>
                         <div className="mt-1 text-xs text-slate-500">
                           {v.year} • ⭐ {v.rating}
                         </div>
-                        <div className="mt-2 text-sm font-semibold text-slate-900">
+                        <div className="mt-2 text-sm font-semibold text-[#1E3A5F]">
                           {v.price} /day
                         </div>
                         <button
                           type="button"
-                          className="mt-3 w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                          className="mt-3 w-full rounded-lg bg-[#1E3A5F] px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                         >
                           View Details
                         </button>
@@ -273,14 +274,14 @@ const VehicleDetails = () => {
                     </div>
                   ))}
                 </div>
-              </div>
+              </div> */}
             </div>
 
             {/* Right booking card */}
             <div className="lg:col-span-4">
               <div className="sticky top-6 rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-end justify-between">
-                  <div className="text-sm font-semibold text-slate-900">
+                  <div className="text-sm font-semibold text-[#1E3A5F]">
                     NPR 8,500
                   </div>
                   <div className="text-xs text-slate-500">/day</div>
@@ -310,7 +311,7 @@ const VehicleDetails = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        className="rounded-lg bg-slate-900 px-3 py-2 text-sm font-semibold text-white"
+                        className="rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
                       >
                         With Driver
                       </button>
@@ -337,7 +338,7 @@ const VehicleDetails = () => {
                     <span className="text-slate-600">
                       Daily Rate (x 13 days)
                     </span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-[#1E3A5F]">
                       NPR 110,500
                     </span>
                   </div>
@@ -345,22 +346,22 @@ const VehicleDetails = () => {
                     <span className="text-slate-600">
                       Driver Fee (x 13 days)
                     </span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-[#1E3A5F]">
                       NPR 19,500
                     </span>
                   </div>
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-slate-600">Security Deposit</span>
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-[#1E3A5F]">
                       NPR 5,000
                     </span>
                   </div>
 
                   <div className="mt-3 border-t border-slate-200 pt-3 flex items-center justify-between">
-                    <span className="font-semibold text-slate-900">
+                    <span className="font-semibold text-[#1E3A5F]">
                       Total Amount
                     </span>
-                    <span className="font-semibold text-rose-600">
+                    <span className="font-semibold text-[#FF6D3A]">
                       NPR 135,000
                     </span>
                   </div>
@@ -368,15 +369,10 @@ const VehicleDetails = () => {
 
                 <button
                   type="button"
-                  className="mt-5 w-full rounded-xl bg-rose-500 px-4 py-3 text-sm font-semibold text-white hover:bg-rose-600"
+                  className="mt-5 w-full rounded-xl bg-[#FF6D3A]/85 px-4 py-3 text-sm font-semibold text-white hover:bg-[#FF6D3A]"
                 >
                   Book Now
                 </button>
-
-                <div className="mt-3 flex items-center justify-center gap-2 text-xs text-slate-500">
-                  <span>• Free cancellation</span>
-                  <span>• Instant confirmation</span>
-                </div>
               </div>
             </div>
           </div>
@@ -399,7 +395,7 @@ function SpecCard({ label, value }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3">
       <div className="text-xs text-slate-500">{label}</div>
-      <div className="mt-1 text-sm font-semibold text-slate-900">{value}</div>
+      <div className="mt-1 text-sm font-semibold text-[#1E3A5F]">{value}</div>
     </div>
   );
 }
@@ -410,7 +406,7 @@ function RatingBar({ stars, pct }) {
       <div className="w-10 text-xs text-slate-600">{stars}★</div>
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
         <div
-          className="h-full w-[0%] bg-slate-900"
+          className="h-full w-[0%] bg-[#1E3A5F]"
           style={{ width: `${pct}%` }}
         />
       </div>
@@ -424,7 +420,7 @@ function ReviewCard({ name, date, text }) {
     <div className="rounded-2xl border border-slate-200 bg-white p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-slate-900 text-white grid place-items-center text-xs font-semibold">
+          <div className="h-9 w-9 rounded-full bg-[#1E3A5F] text-white grid place-items-center text-xs font-semibold">
             {name
               .split(" ")
               .slice(0, 2)
@@ -433,7 +429,7 @@ function ReviewCard({ name, date, text }) {
               .toUpperCase()}
           </div>
           <div>
-            <div className="text-sm font-semibold text-slate-900">{name}</div>
+            <div className="text-sm font-semibold text-[#1E3A5F]">{name}</div>
             <div className="text-xs text-slate-500">{date}</div>
           </div>
         </div>
