@@ -8,7 +8,7 @@ import DynamicSidebar from "./sidebar/DynamicSidebar";
 const DashboardLayout = () => {
   return (
     <div className="min-h-screen flex flex-col">
-      <Header />
+      {/* <Header /> */}
 
       <div className="flex flex-1">
         <DynamicSidebar />
@@ -17,8 +17,7 @@ const DashboardLayout = () => {
           <Outlet />
         </main>
       </div>
-
-      <Footer />
+      {/* <Footer /> */}
     </div>
   );
 };

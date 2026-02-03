@@ -19,7 +19,7 @@ const linkClass = ({ isActive }) =>
 
 const AdminSidebar = () => {
   return (
-    <div className="w-56 bg-slate-900 min-h-screen p-4 flex flex-col">
+    <div className="w-56 bg-slate-900 min-h-screen  p-4 flex flex-col">
       {/* Logo */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold">

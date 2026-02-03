@@ -12,6 +12,7 @@ import DashboardLayout from "./components/layouts/DashboardLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import UsersManagement from "./pages/admin/UsersManagement";
 import UserDetails from "./pages/admin/UserDetails";
+import VehicleDetails from "./pages/VehicleDetails";
 
 const App = () => {
   return (
@@ -23,6 +24,7 @@ const App = () => {
           <Route path="about" element={<AboutUs />} />
           <Route path="contact" element={<ContactUs />} />
           <Route path="faq" element={<FAQ />} />
+          <Route path="vehicles/:id" element={<VehicleDetails />} />
         </Route>
 
         {/* Auth Layout */}

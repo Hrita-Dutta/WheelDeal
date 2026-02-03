@@ -11,7 +11,7 @@ const Home = () => {
   return (
     <>
       {/* Hero Section */}
-      <section className="flex flex-col lg:flex-row h-full bg-[#F8FAFC] justify-center">
+      <section className="flex flex-col lg:flex-row h-[calc(100vh-60px)]  bg-[#F8FAFC] justify-center">
         <div className="flex flex-col gap-6 lg:gap-10  lg:py-30 px-21">
           <hr className="w-15 border-solid border-t-4 border-[#FF6D3A] rounded-2xl" />
           <h1 className="text-4xl lg:text-7xl font-bold text-[#1E3A5F]  leading-tight lg:leading-20 italic">
