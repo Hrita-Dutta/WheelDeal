@@ -22,7 +22,7 @@ exports.registerValidation = [
     .withMessage("Password required min 6 characters"),
   body("accountType")
     .isIn(["customer", "owner"])
-    .withMessage("Last name required"),
+    .withMessage("Account type required"),
   body("licenseNumber")
     .trim()
     .if(body("accountType").equals("owner"))

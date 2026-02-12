@@ -2,6 +2,7 @@ require("dotenv").config();
 const bcrypt = require("bcrypt");
 const db = require("../models");
 const jwt = require("jsonwebtoken");
+
 const {
   generateAccessToken,
   generateRefreshToken,
@@ -64,7 +65,7 @@ exports.login = async (req, res, next) => {
     if (user) {
       accountType = "admin";
     }
-    console.log("user logged in");
+    // console.log("user logged in");
 
     // Check customer
     if (!user) {

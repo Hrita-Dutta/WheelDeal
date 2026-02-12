@@ -19,12 +19,12 @@ app.use("/auth", authRoute);
 app.use((error, req, res, next) => {
   const status = error.statusCode || 500;
   const message = error.message || "Something went wrong";
-
   res.status(status).json({
     message: message,
   });
 });
 
+// Server
 PORT = process.env.PORT || 8080;
 db.sequelize
   // .sync({ force: true })
