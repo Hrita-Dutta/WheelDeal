@@ -15,6 +15,7 @@ import UserDetails from "./pages/admin/UserDetails";
 import VehicleDetails from "./pages/VehicleDetails";
 import VehiclesList from "./pages/VehiclesList";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
+import OwnerVehicles from "./pages/owner/OwnerVehicles";
 
 const App = () => {
   return (
@@ -41,7 +42,7 @@ const App = () => {
           <Route path="admin/users" element={<UsersManagement />} />
           <Route path="admin/users/:id" element={<UserDetails />} />
           <Route path="owner/dashboard" element={<OwnerDashboard />} />
-          <Route path="owner/vehicles" element={<OwnerDashboard />} />
+          <Route path="owner/vehicles" element={<OwnerVehicles />} />
         </Route>
       </Routes>
     </div>
