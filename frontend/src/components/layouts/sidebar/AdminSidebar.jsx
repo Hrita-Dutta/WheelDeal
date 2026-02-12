@@ -14,17 +14,17 @@ import {
 
 const linkClass = ({ isActive }) =>
   `block w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-colors ${
-    isActive ? "bg-white text-orange-500" : "text-gray-400 hover:bg-slate-800"
+    isActive ? "bg-white text-[#FF6D3A]" : "text-gray-400 hover:bg-[#112237] "
   }`;
 
 const AdminSidebar = () => {
   return (
-    <div className="w-56 bg-slate-900 min-h-screen  p-4 flex flex-col">
+    <div className="w-56 bg-[#1E3A5F] min-h-screen  p-4 flex flex-col">
       {/* Logo */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold">
           <span className="text-white">Admin</span>
-          <span className="text-orange-500">Panel</span>
+          <span className="text-[#FF6D3A]">Panel</span>
         </h1>
       </div>
 
