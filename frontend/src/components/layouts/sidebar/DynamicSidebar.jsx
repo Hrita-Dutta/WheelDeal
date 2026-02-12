@@ -8,7 +8,7 @@ const DynamicSidebar = () => {
   //   if (role === "admin") return <AdminSidebar />;
   //   if (role === "owner") return <OwnerSidebar />;
   //   if (role === "customer") return <CustomerSidebar />;
-  return <AdminSidebar />;
+  return <OwnerSidebar />;
 };
 
 export default DynamicSidebar;
