@@ -2,6 +2,12 @@ import React from "react";
 import logo from "../../../public/logo/logo_alt.png";
 import { NavLink } from "react-router-dom";
 import { scrollToTop } from "../../utils/ScrollToTop";
+import {
+  FaFacebookF,
+  FaWhatsapp,
+  FaInstagram,
+  FaLinkedinIn,
+} from "react-icons/fa";
 
 const Footer = () => {
   return (
@@ -15,7 +21,35 @@ const Footer = () => {
                 Your trusted vehicle rental platform Rent cars, bikes, and more
                 with ease. Safe, verified, and affordable.
               </p>
-              <span>social icons</span>
+              <div className="flex items-center gap-4 mt-3">
+                <a
+                  href="#"
+                  className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 text-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white transition"
+                >
+                  <FaFacebookF size={16} />
+                </a>
+
+                <a
+                  href="#"
+                  className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 text-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white transition"
+                >
+                  <FaWhatsapp size={16} />
+                </a>
+
+                <a
+                  href="#"
+                  className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 text-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white transition"
+                >
+                  <FaInstagram size={16} />
+                </a>
+
+                <a
+                  href="#"
+                  className="w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 text-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white transition"
+                >
+                  <FaLinkedinIn size={16} />
+                </a>
+              </div>
             </div>
             <div className="text-[#64748B]">
               <ul className="flex flex-col gap-2">
