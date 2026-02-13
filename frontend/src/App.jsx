@@ -16,6 +16,7 @@ import VehicleDetails from "./pages/VehicleDetails";
 import VehiclesList from "./pages/VehiclesList";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import OwnerVehicles from "./pages/owner/OwnerVehicles";
+import Bookings from "./pages/Bookings";
 
 const App = () => {
   return (
@@ -29,6 +30,7 @@ const App = () => {
           <Route path="faq" element={<FAQ />} />
           <Route path="vehicles" element={<VehiclesList />} />
           <Route path="vehicles/:id" element={<VehicleDetails />} />
+          <Route path="bookings" element={<Bookings />} />
         </Route>
 
         {/* Auth Layout */}
