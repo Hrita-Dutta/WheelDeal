@@ -1,6 +1,10 @@
 import React, { useMemo, useState } from "react";
+import { NavLink } from "react-router-dom";
 
 const Bookings = () => {
+  // Later will replace this with redux auth state
+  const isLoggedIn = true;
+
   const [activeTab, setActiveTab] = useState("All");
 
   const bookings = useMemo(
@@ -37,6 +41,8 @@ const Bookings = () => {
     [],
   );
 
+  const tabs = ["All", "Confirmed", "Pending"];
+
   const filtered =
     activeTab === "All"
       ? bookings
@@ -48,8 +54,43 @@ const Bookings = () => {
     return "bg-slate-100 text-slate-700";
   };
 
-  const tabs = ["All", "Confirmed", "Pending"];
+  // ✅ If not logged in → show login message
+  if (!isLoggedIn) {
+    return (
+      <div className="min-h-screen bg-slate-50">
+        <div className="max-w-300 mx-auto px-4 py-14">
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center">
+            <h1 className="text-3xl font-bold text-slate-900">My Bookings</h1>
+            <p className="mt-2 text-sm text-slate-500">
+              Please log in to view and manage your bookings.
+            </p>
 
+            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+              <NavLink
+                to="/login"
+                className="px-6 py-3 rounded-xl bg-[#1E3A5F] text-white font-semibold hover:bg-slate-800 transition"
+              >
+                Log In
+              </NavLink>
+              <NavLink
+                to="/register"
+                className="px-6 py-3 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 transition"
+              >
+                Create Account
+              </NavLink>
+            </div>
+
+            <div className="mt-6 text-xs text-slate-400">
+              After logging in, you’ll see all your confirmed and pending
+              bookings here.
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ✅ Logged in → show your existing bookings UI
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="max-w-300 mx-auto px-4 py-10">

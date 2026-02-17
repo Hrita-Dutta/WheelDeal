@@ -69,10 +69,9 @@ const Footer = () => {
                 </li>
               </ul>
             </div>
-            {/* For Customers or Owners according to account type */}
             <div className="text-[#64748B]">
               <ul className="flex flex-col gap-2">
-                <li className="font-bold  text-[#1E3A5F]">For Customer</li>
+                <li className="font-bold  text-[#1E3A5F]">Resources</li>
                 <li className="hover:underline">
                   <NavLink>Browse Vehicles</NavLink>
                 </li>
