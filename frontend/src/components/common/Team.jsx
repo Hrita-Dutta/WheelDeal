@@ -14,15 +14,27 @@ const Team = () => {
           </p>
           <div className="flex justify-center">
             {/* Team Member 1 */}
-            <div className="bg-[#F8FAFC] rounded-xl p-6 text-center shadow-md w-full lg:w-[25%]">
-              <div className="w-24 h-24 bg-blue-900 rounded-full flex items-center justify-center mx-auto mb-4">
-                <span className="text-3xl font-bold text-white">HD</span>
+            <div className="group bg-white rounded-2xl p-8 text-center shadow-sm border border-slate-200 w-full lg:w-[25%] hover:shadow-xl hover:-translate-y-2 transition duration-300">
+              {/* Avatar */}
+              <div className="relative w-24 h-24 mx-auto mb-5">
+                <div className="w-full h-full rounded-full bg-[#1E3A5F] to-[#FF6D3A] flex items-center justify-center text-white text-3xl font-bold shadow-md">
+                  HD
+                </div>
               </div>
-              <h3 className="text-lg font-bold text-[#1E3A5F]">Hrita Dutta</h3>
-              <p className="text-sm text-orange-500 font-semibold mb-2">
+
+              {/* Name */}
+              <h3 className="text-xl font-bold text-[#1E3A5F]">Hrita Dutta</h3>
+
+              {/* Role */}
+              <p className="text-sm text-[#FF6D3A] font-semibold mt-1">
                 Developer
               </p>
-              <p className="text-xs text-gray-600">3rd Year Student</p>
+
+              {/* Subtitle */}
+              <p className="text-sm text-slate-500 mt-2">3rd Year Student</p>
+
+              {/* Optional Divider */}
+              <div className="w-10 h-1 bg-[#FF6D3A] mx-auto mt-4 rounded-full opacity-0 group-hover:opacity-100 transition duration-300"></div>
             </div>
 
             {/* Team Member 2 */}
