@@ -1,11 +1,12 @@
 import carImg from "../../public/car/test.png";
 
 import SearchVechicle from "../components/common/SearchVehicle";
-import BrowseCategory from "../components/common/BrowseCategory";
+
 import How from "../components/common/How";
 import FeaturedVechicles from "../components/common/FeaturedVechicles";
 import Testimonials from "../components/common/Testimonials";
 import StartJourney from "../components/common/StartJourney";
+import CategoryCard from "../components/widgets/CategoryCard";
 
 const Home = () => {
   return (
@@ -36,7 +37,7 @@ const Home = () => {
       {/* Search Vechiles based on location date and type */}
       <SearchVechicle />
       {/* Browse By Category */}
-      <BrowseCategory />
+      <CategoryCard />
       {/* How it works */}
       <How />
       {/* Feature Vehicles */}
