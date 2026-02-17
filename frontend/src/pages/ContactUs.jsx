@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import Banner from "../components/widgets/Banner";
 import FollowUs from "../components/common/FollowUs";
+import { FiPhoneCall, FiMail, FiMapPin } from "react-icons/fi";
 
 const ContactUs = () => {
   const subTitle = "GET IN TOUCH";
@@ -32,7 +33,6 @@ const ContactUs = () => {
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
       {/* Banner Section */}
-
       <Banner title={title} subTitle={subTitle} description={descirption} />
 
       {/* Main Content */}
@@ -45,7 +45,7 @@ const ContactUs = () => {
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-shadow w-full lg:w-[25%]">
                 <div className="flex gap-5 items-center">
                   <div className="w-14 h-14 bg-orange-100 rounded-full flex items-center justify-center mb-4">
-                    <span className="text-2xl">📞</span>
+                    <FiPhoneCall className="text-2xl text-[#FF6D3A]" />
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[#64748B]">Call Us</span>
@@ -61,11 +61,12 @@ const ContactUs = () => {
                   Available 24/7 for support
                 </p>
               </div>
+
               {/* Email Card */}
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-shadow w-full lg:w-[30%]">
                 <div className="flex gap-5 items-center">
                   <div className="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center mb-4">
-                    <span className="text-2xl">✉️</span>
+                    <FiMail className="text-2xl text-[#1E3A5F]" />
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[#64748B]">Email Us</span>
@@ -86,7 +87,7 @@ const ContactUs = () => {
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-shadow w-full lg:w-[30%]">
                 <div className="flex gap-5 items-center">
                   <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mb-4">
-                    <span className="text-2xl">📍</span>
+                    <FiMapPin className="text-2xl text-green-700" />
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[#64748B]">Visit Us</span>
@@ -235,93 +236,6 @@ const ContactUs = () => {
         </div>
       </section>
 
-      {/* FAQ Section */}
-      <section className="py-16 bg-white px-4">
-        <div className="container mx-auto px-6">
-          <div className="max-w-4xl mx-auto">
-            <h2 className="font-bold  text-3xl text-[#1E3A5F] mb-4 text-center">
-              Frequently Asked Questions
-            </h2>
-            <p className="text-gray-600 text-center mb-12">
-              Quick answers to common questions
-            </p>
-
-            <div className="space-y-4">
-              {/* FAQ 1 */}
-              <details className="bg-[#F8FAFC] rounded-xl p-6 border border-gray-200 group">
-                <summary className="font-semibold text-[#1E3A5F] cursor-pointer list-none flex justify-between items-center">
-                  How do I book a vehicle?
-                  <span className="text-[#FF6D3A] group-open:rotate-180 transition-transform">
-                    ▼
-                  </span>
-                </summary>
-                <p className="mt-4 text-gray-700">
-                  Browse available vehicles, select your dates, complete the
-                  booking form, and make a secure payment. You'll receive
-                  instant confirmation.
-                </p>
-              </details>
-
-              {/* FAQ 2 */}
-              <details className="bg-[#F8FAFC] rounded-xl p-6 border border-gray-200 group">
-                <summary className="font-semibold text-[#1E3A5F] cursor-pointer list-none flex justify-between items-center">
-                  What payment methods do you accept?
-                  <span className="text-[#FF6D3A] group-open:rotate-180 transition-transform">
-                    ▼
-                  </span>
-                </summary>
-                <p className="mt-4 text-gray-700">
-                  We accept eSewa, Khalti, credit/debit cards, and cash payment
-                  at pickup (for select vehicles).
-                </p>
-              </details>
-
-              {/* FAQ 3 */}
-              <details className="bg-[#F8FAFC] rounded-xl p-6 border border-gray-200 group">
-                <summary className="font-semibold text-[#1E3A5F] cursor-pointer list-none flex justify-between items-center">
-                  Can I cancel my booking?
-                  <span className="text-[#FF6D3A] group-open:rotate-180 transition-transform">
-                    ▼
-                  </span>
-                </summary>
-                <p className="mt-4 text-gray-700">
-                  Yes, you can cancel up to 24 hours before pickup for a full
-                  refund. Cancellations within 24 hours may incur fees.
-                </p>
-              </details>
-
-              {/* FAQ 4 */}
-              <details className="bg-[#F8FAFC] rounded-xl p-6 border border-gray-200 group">
-                <summary className="font-semibold text-[#1E3A5F] cursor-pointer list-none flex justify-between items-center">
-                  How do I list my vehicle?
-                  <span className="text-[#FF6D3A] group-open:rotate-180 transition-transform">
-                    ▼
-                  </span>
-                </summary>
-                <p className="mt-4 text-gray-700">
-                  Create an owner account, verify your identity, and fill out
-                  the vehicle listing form with photos and details. We'll review
-                  and approve within 24 hours.
-                </p>
-              </details>
-            </div>
-
-            <div className="text-center mt-8">
-              <p className="text-gray-600">
-                Still have questions?{" "}
-                <a
-                  href="/faq"
-                  className="text-[#FF6D3A] font-semibold hover:text-orange-600"
-                >
-                  View all FAQs
-                </a>
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Map Section (Placeholder) */}
       {/* Map Section */}
       <section className="py-8 px-4">
         <div className="flex flex-col items-center gap-5">
@@ -332,11 +246,12 @@ const ContactUs = () => {
               height="560"
               id="gmap_canvas"
               src="https://maps.google.com/maps?q=islington+college&t=&z=13&ie=UTF8&iwloc=&output=embed"
-              frameborder="0"
+              frameBorder="0"
               scrolling="no"
-              marginheight="0"
-              marginwidth="0"
+              marginHeight="0"
+              marginWidth="0"
               className="rounded-2xl"
+              title="WheelDeal Location"
             ></iframe>
           </div>
         </div>
