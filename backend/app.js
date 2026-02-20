@@ -3,7 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const db = require("./models");
-const authRoute = require("./routes/auth.route");
+const mainRoute = require("./routes/main.route.js");
 
 // const sequelize = require("sequelize");
 
@@ -13,7 +13,7 @@ app.use(cors());
 app.use(express.json());
 
 // All routes here
-app.use("/auth", authRoute);
+app.use("/api", mainRoute);
 
 // Error route
 app.use((error, req, res, next) => {

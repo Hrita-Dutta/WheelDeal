@@ -1,14 +1,21 @@
 require("dotenv").config();
-const { Admin, sequelize } = require("./models");
+const bcrypt = require("bcrypt");
+const { User, sequelize } = require("./models");
 
 async function seedAdmin() {
   try {
     await sequelize.sync();
 
-    await Admin.create({
-      name: "Admin",
+    const hashedPassword = await bcrypt.hash(process.env.ADMIN_PASS, 10);
+
+    await User.create({
+      firstName: "Admin",
+      lastName: "User",
       email: process.env.ADMIN_MAIL,
-      password: process.env.ADMIN_PASS,
+      phone: "0000000000",
+      password: hashedPassword,
+      role: "admin",
+      status: "active",
     });
 
     console.log("Admin seeded successfully");

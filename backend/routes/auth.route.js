@@ -1,8 +1,8 @@
 const router = require("express").Router();
 
-const authController = require("../controllers/auth.controller");
-const { registerValidation } = require("../middlewares/register.validation");
-const validate = require("../middlewares/validate.middleware");
+const authController = require("../controllers/auth.controller.js");
+const { registerValidation } = require("../middlewares/register.validation.js");
+const validate = require("../middlewares/validate.middleware.js");
 
 router.post("/register", registerValidation, validate, authController.register);
 
