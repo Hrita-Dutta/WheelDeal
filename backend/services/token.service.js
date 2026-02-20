@@ -7,10 +7,11 @@ exports.generateAccessToken = (user) => {
     {
       userId: user.id,
       email: user.email,
-      accountType: user.accountType,
+      role: user.role,
+      status: user.status,
     },
     process.env.ACCESS_TOKEN_SECRET,
-    { expiresIn: "1h" }
+    { expiresIn: "1h" },
   );
 };
 
@@ -20,10 +21,11 @@ exports.generateRefreshToken = (user) => {
     {
       userId: user.id,
       email: user.email,
-      accountType: user.accountType,
+      role: user.role,
+      status: user.status,
     },
     process.env.REFRESH_TOKEN_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: "7d" },
   );
 };
 

@@ -48,31 +48,9 @@ exports.register = async (req, res) => {
 exports.login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    let user = null;
-    let accountType = null;
 
-    // Check admin
-    user = await db.Admin.findOne({ where: { email } });
-    if (user) {
-      accountType = "admin";
-    }
-    // console.log("user logged in");
-
-    // Check customer
-    if (!user) {
-      user = await db.Customer.findOne({ where: { email } });
-      if (user) {
-        accountType = "customer";
-      }
-    }
-
-    // Check Vehicle Owner
-    if (!user) {
-      user = await db.VehicleOwner.findOne({ where: { email } });
-      if (user) {
-        accountType = "owner";
-      }
-    }
+    // Find user
+    const user = await db.User.findOne({ where: { email } });
 
     // User not found
     if (!user) {
@@ -81,7 +59,21 @@ exports.login = async (req, res, next) => {
       throw error;
     }
 
-    // Hased password compare
+    // Block deactivated users
+    if (user.status === "deactivated") {
+      const error = new Error("Account is deactivated");
+      error.statusCode = 403;
+      throw error;
+    }
+
+    // Pending user
+    if (user.role === "owner" && user.status === "pending") {
+      const error = new Error("Owner account pending approval");
+      error.statusCode = 403;
+      throw error;
+    }
+
+    // Compare password from bcrypt
     const isEqual = await bcrypt.compare(password, user.password);
     if (!isEqual) {
       const error = new Error("Wrong password");
@@ -89,38 +81,33 @@ exports.login = async (req, res, next) => {
       throw error;
     }
 
-    // Generate Access and refresh token when user logs in
-    // Calling Access Token Generation
-    const accessToken = generateAccessToken({
-      ...user.dataValues, //dataValues are comming due to sequlize as it stores objects as property name dataValues
-      accountType,
-    });
-
-    // Calling Refresh Token Generation
-    const refreshToken = generateRefreshToken({
+    // Generate tokens
+    const payload = {
       ...user.dataValues,
-      accountType,
-    });
+      role: user.role,
+    };
+
+    const accessToken = generateAccessToken(payload);
+    const refreshToken = generateRefreshToken(payload);
 
     // Send refresh token as HTTP-only cookie
     res.cookie("refreshToken", refreshToken, {
-      httpOnly: true, // JS cannot access it
+      httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict", // CSRF protection
-      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
-    // Send access token in JSON
-    res.status(200).json({
+    // Send access token + user info
+    return res.status(200).json({
       token: accessToken,
       email: user.email,
       userId: user.id.toString(),
-      accountType,
+      role: user.role,
+      status: user.status,
     });
   } catch (err) {
-    if (!err.statusCode) {
-      err.statusCode = 500;
-    }
+    if (!err.statusCode) err.statusCode = 500;
     next(err);
   }
 };
