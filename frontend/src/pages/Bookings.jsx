@@ -3,7 +3,7 @@ import { NavLink } from "react-router-dom";
 
 const Bookings = () => {
   // Later will replace this with redux auth state
-  const isLoggedIn = true;
+  const isLoggedIn = false;
 
   const [activeTab, setActiveTab] = useState("All");
 

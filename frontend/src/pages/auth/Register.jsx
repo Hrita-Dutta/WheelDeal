@@ -139,7 +139,7 @@ const Register = () => {
 
             try {
               const res = await axios.post(
-                "http://localhost:8080/auth/register",
+                "http://localhost:8080/api/auth/register",
                 values,
               );
               alert(res.data.message || "Account created");

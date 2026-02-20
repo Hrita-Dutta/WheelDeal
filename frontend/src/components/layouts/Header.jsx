@@ -7,7 +7,7 @@ const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   // for now dummy user
-  const isLoggedIn = true;
+  const isLoggedIn = false;
   const user = {
     name: "Customer Name",
     role: "Customer",
