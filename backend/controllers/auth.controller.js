@@ -11,42 +11,33 @@ const {
 
 // Register Logic
 exports.register = async (req, res) => {
-  const { accountType, ...data } = req.body;
-  // console.log("bug here");
+  const { accountType, confirmPassword, agreeTerms, ...data } = req.body;
 
   try {
+    // Hash password
     const hashedPassword = await bcrypt.hash(data.password, 10);
 
-    // Register customer
-    if (accountType === "customer") {
-      const customer = await db.Customer.create({
-        ...data,
-        password: hashedPassword,
-      });
+    // Create user
+    const user = await db.User.create({
+      ...data,
+      password: hashedPassword,
+      role: accountType, // "customer" or "owner"
+      // Keep owner fields if accountType is owner
+      licenseNumber: accountType === "owner" ? data.licenseNumber : null,
+      address: accountType === "owner" ? data.address : null,
+    });
 
-      return res.status(201).json({
-        message: "Customer registered successfully",
-        data: customer,
-      });
-    }
-
-    // Register owner
-    if (accountType === "owner") {
-      const owner = await db.VehicleOwner.create({
-        ...data,
-        password: hashedPassword,
-      });
-
-      return res.status(201).json({
-        message: "Vehicle owner registered successfully",
-        data: owner,
-      });
-    }
-
-    return res.status(400).json({ message: "Invalid account type" });
+    return res.status(201).json({
+      message:
+        accountType === "owner"
+          ? "Vehicle owner registered successfully"
+          : "Customer registered successfully",
+      data: user,
+    });
   } catch (error) {
     console.error(error);
-    res.status(500).json({
+
+    return res.status(500).json({
       message: "Registration failed",
       error: error.message,
     });
