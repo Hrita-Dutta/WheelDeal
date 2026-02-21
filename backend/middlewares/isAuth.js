@@ -28,6 +28,7 @@ module.exports = (req, res, next) => {
 
   // Attach user info to request
   req.userId = decodedToken.userId;
+  req.email = decodedToken.email;
   req.role = decodedToken.role;
   req.status = decodedToken.status;
 
