@@ -1,8 +1,12 @@
 import React, { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
+import { useDispatch, useSelector } from "react-redux";
 
 const Login = () => {
+  const dispatch = useDispatch();
+  const { loading, error } = useSelector((state) => state.auth);
+
   const [showPassword, setShowPassword] = useState(false);
   // const [rememberMe, setRememberMe] = useState(false);
   const [formData, setFormData] = useState({
@@ -22,29 +26,10 @@ const Login = () => {
 
   const handleLogin = async () => {
     console.log("Login submitted:", { ...formData });
-    try {
-      const res = await axios.post("http://localhost:8080/auth/login", {
-        ...formData,
-      });
+    const result = await dispatch(loginUser(formData));
 
-      // Save to local storage
-      localStorage.setItem("token", res.data.token);
-      localStorage.setItem("email", res.data.email);
-      localStorage.setItem("userId", res.data.userId);
-      localStorage.setItem("accountType", res.data.accountType);
-      alert(res.data.message || "LoggedIn Successful!");
+    if (loginUser.fulfilled.match(result)) {
       nav("/");
-      // --------------Will be used in future accordingly-----------
-      // if (res.data.accountType === "admin") {
-      //   nav("/admin/dashboard");
-      // } else if (res.data.accountType === "customer") {
-      //   nav("/customer/dashboard");
-      // } else if (res.data.accountType === "owner") {
-      //   nav("/owner/dashboard");
-      // }
-    } catch (err) {
-      console.log(err);
-      alert(err.response?.data?.message || "Login failed");
     }
   };
 

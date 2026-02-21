@@ -9,7 +9,7 @@ const Story = () => {
           <img
             src="https://images.unsplash.com/photo-1503376780353-7e6692767b70"
             alt="Car rental journey"
-            className="w-full h-[400px] object-cover"
+            className="w-full h-100 object-cover"
           />
         </div>
       </div>
