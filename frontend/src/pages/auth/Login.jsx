@@ -1,14 +1,14 @@
 import React, { useState } from "react";
-import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
+import { loginUser } from "../../features/auth/authSlice";
 
 const Login = () => {
   const dispatch = useDispatch();
   const { loading, error } = useSelector((state) => state.auth);
 
   const [showPassword, setShowPassword] = useState(false);
-  // const [rememberMe, setRememberMe] = useState(false);
+
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -225,26 +225,24 @@ const Login = () => {
 
             {/* Remember Me & Forgot Password */}
             <div className="flex items-center justify-between">
-              {/* <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 text-orange-500 border-gray-300 rounded focus:ring-orange-500"
-                />
-                <span className="text-sm text-gray-700">Remember me</span>
-              </label> */}
               <span className="text-sm text-orange-500 cursor-pointer hover:underline">
                 Forgot Password?
               </span>
             </div>
 
+            <div className="min-h-5">
+              {error && (
+                <p className="text-red-500 text-sm text-center">{error}</p>
+              )}
+            </div>
+
             {/* Login Button */}
             <button
               onClick={handleLogin}
+              disabled={loading}
               className="w-full bg-orange-500 hover:bg-orange-600 text-white font-semibold py-3 rounded-lg transition-colors"
             >
-              Login
+              {loading ? "Logging in..." : "Login"}
             </button>
 
             {/* OR Divider */}

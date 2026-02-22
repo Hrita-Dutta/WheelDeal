@@ -49,7 +49,7 @@ const authSlice = createSlice({
           status: action.payload.status,
         };
 
-        // Optional: persist token
+        // persist token
         localStorage.setItem("token", action.payload.token);
       })
       .addCase(loginUser.rejected, (state, action) => {
