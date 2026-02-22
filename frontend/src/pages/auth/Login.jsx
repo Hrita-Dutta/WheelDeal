@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useDispatch, useSelector } from "react-redux";
 import { loginUser } from "../../features/auth/authSlice";
 
@@ -54,11 +54,11 @@ const Login = () => {
         </div>
 
         {/* Logo */}
-        <div className="relative z-10">
+        <NavLink className="relative z-10" to="/">
           <h1 className="text-4xl font-bold">
             Wheel<span className="text-orange-500">Deal</span>
           </h1>
-        </div>
+        </NavLink>
 
         {/* Main Content */}
         <div className="relative z-10 space-y-8">

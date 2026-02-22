@@ -10,6 +10,7 @@ export const loginUser = createAsyncThunk(
         "http://localhost:8080/api/auth/login",
         formData,
       );
+      console.log(res.data);
 
       return res.data;
     } catch (err) {
@@ -21,8 +22,8 @@ export const loginUser = createAsyncThunk(
 const authSlice = createSlice({
   name: "auth",
   initialState: {
-    user: null,
-    token: null,
+    user: JSON.parse(localStorage.getItem("user")) || null,
+    token: localStorage.getItem("token") || null,
     loading: false,
     error: null,
   },
@@ -30,6 +31,8 @@ const authSlice = createSlice({
     logout: (state) => {
       state.user = null;
       state.token = null;
+      localStorage.removeItem("token");
+      localStorage.removeItem("user");
     },
   },
   extraReducers: (builder) => {
@@ -44,6 +47,8 @@ const authSlice = createSlice({
 
         state.user = {
           userId: action.payload.userId,
+          firstName: action.payload.firstName,
+          lastName: action.payload.lastName,
           email: action.payload.email,
           role: action.payload.role,
           status: action.payload.status,
@@ -51,6 +56,7 @@ const authSlice = createSlice({
 
         // persist token
         localStorage.setItem("token", action.payload.token);
+        localStorage.setItem("user", JSON.stringify(state.user));
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.loading = false;

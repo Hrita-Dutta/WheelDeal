@@ -2,18 +2,22 @@ import React, { useState } from "react";
 import logo from "../../../public/logo/logo_alt.png";
 import { NavLink, useNavigate } from "react-router-dom";
 import styles from "./Header.module.css";
+import { useSelector, useDispatch } from "react-redux";
+import { logout } from "../../features/auth/authSlice";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-  // for now dummy user
-  const isLoggedIn = false;
-  const user = {
-    name: "Customer Name",
-    role: "Customer",
-    email: "customer@email.com",
-    image: "", // later image will be placed
-  };
+  const dispatch = useDispatch();
+
+  const { user, token } = useSelector((state) => state.auth);
+  console.log(token);
+
+  const isLoggedIn = !!token;
+
+  const currentUser = user?.firstName + " " + user?.lastName;
+
+  console.log("current user: ", currentUser);
 
   const navigate = useNavigate();
 
@@ -22,8 +26,8 @@ const Header = () => {
 
   const closeMobile = () => setIsMenuOpen(false);
 
-  const initials = user?.name
-    ? user.name
+  const initials = currentUser
+    ? currentUser
         .split(" ")
         .slice(0, 2)
         .map((w) => w[0]?.toUpperCase())
@@ -33,6 +37,7 @@ const Header = () => {
   const handleLogout = () => {
     setIsProfileOpen(false);
     setIsMenuOpen(false);
+    dispatch(logout());
 
     navigate("/login");
   };
@@ -41,9 +46,9 @@ const Header = () => {
     <>
       <nav className="flex justify-center px-4">
         <div className="w-full lg:container flex justify-between items-center py-2">
-          <div>
+          <NavLink to="/">
             <img src={logo} alt="Logo" width={150} />
-          </div>
+          </NavLink>
 
           {/* Mobile Menu Button */}
           <button
@@ -164,9 +169,9 @@ const Header = () => {
                     className="flex items-center gap-3 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 hover:bg-[#F8FAFC] transition"
                   >
                     {/* Avatar */}
-                    {user?.image ? (
+                    {currentUser?.image ? (
                       <img
-                        src={user.image}
+                        src={currentUser.image}
                         alt="Profile"
                         className="h-10 w-10 rounded-full object-cover border border-[#E2E8F0]"
                       />
@@ -178,10 +183,10 @@ const Header = () => {
 
                     <div className="text-left leading-tight">
                       <div className="text-sm font-semibold text-[#1E3A5F]">
-                        {user?.name || "Customer"}
+                        {user.firstName || "Customer"}
                       </div>
                       <div className="text-xs text-[#64748B]">
-                        {user?.role || "Customer"}
+                        {user.role || "Customer"}
                       </div>
                     </div>
 
@@ -196,7 +201,7 @@ const Header = () => {
                           Signed in
                         </p>
                         <p className="text-xs text-[#64748B]">
-                          {user?.email || ""}
+                          {user.email || "email"}
                         </p>
                       </div>
 
@@ -337,9 +342,9 @@ const Header = () => {
             ) : (
               <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
                 <div className="flex items-center gap-3">
-                  {user?.image ? (
+                  {currentUser?.image ? (
                     <img
-                      src={user.image}
+                      src={currentUser.image}
                       alt="Profile"
                       className="h-11 w-11 rounded-full object-cover border border-[#E2E8F0]"
                     />
@@ -351,10 +356,10 @@ const Header = () => {
 
                   <div>
                     <p className="font-semibold text-[#1E3A5F]">
-                      {user?.name || "Customer"}
+                      {currentUser?.name || "Customer"}
                     </p>
                     <p className="text-sm text-[#64748B]">
-                      {user?.role || "Customer"}
+                      {currentUser?.role || "Customer"}
                     </p>
                   </div>
                 </div>
