@@ -1,7 +1,6 @@
 require("dotenv").config();
 const bcrypt = require("bcrypt");
 const db = require("../models");
-const jwt = require("jsonwebtoken");
 
 const {
   generateAccessToken,
@@ -84,6 +83,8 @@ exports.login = async (req, res, next) => {
     // Generate tokens
     const payload = {
       id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
       email: user.email,
       role: user.role,
       status: user.status,
@@ -105,8 +106,10 @@ exports.login = async (req, res, next) => {
       message: "Login successful",
       token: accessToken,
       refreshToken,
-      email: user.email,
       userId: user.id.toString(),
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
       role: user.role,
       status: user.status,
     });
