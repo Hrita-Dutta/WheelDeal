@@ -183,10 +183,10 @@ const Header = () => {
 
                     <div className="text-left leading-tight">
                       <div className="text-sm font-semibold text-[#1E3A5F]">
-                        {user.firstName || "Customer"}
+                        {user?.firstName || "Customer"}
                       </div>
                       <div className="text-xs text-[#64748B]">
-                        {user.role || "Customer"}
+                        {user?.role || "Customer"}
                       </div>
                     </div>
 
@@ -201,7 +201,7 @@ const Header = () => {
                           Signed in
                         </p>
                         <p className="text-xs text-[#64748B]">
-                          {user.email || "email"}
+                          {user?.email || "email"}
                         </p>
                       </div>
 

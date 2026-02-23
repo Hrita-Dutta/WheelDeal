@@ -9,6 +9,7 @@ export const loginUser = createAsyncThunk(
       const res = await axios.post(
         "http://localhost:8080/api/auth/login",
         formData,
+        { withCredentials: true },
       );
       console.log(res.data);
 

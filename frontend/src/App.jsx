@@ -17,6 +17,7 @@ import VehiclesList from "./pages/VehiclesList";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import OwnerVehicles from "./pages/owner/OwnerVehicles";
 import Bookings from "./pages/Bookings";
+import PrivateRoutes from "./components/layouts/PrivateRoutes";
 
 const App = () => {
   return (
@@ -38,13 +39,14 @@ const App = () => {
           <Route path="register" element={<Register />} />
           <Route path="login" element={<Login />} />
         </Route>
-
-        <Route element={<DashboardLayout />}>
-          <Route path="admin/dashboard" element={<AdminDashboard />} />
-          <Route path="admin/users" element={<UsersManagement />} />
-          <Route path="admin/users/:id" element={<UserDetails />} />
-          <Route path="owner/dashboard" element={<OwnerDashboard />} />
-          <Route path="owner/vehicles" element={<OwnerVehicles />} />
+        <Route element={<PrivateRoutes />}>
+          <Route element={<DashboardLayout />}>
+            <Route path="admin/dashboard" element={<AdminDashboard />} />
+            <Route path="admin/users" element={<UsersManagement />} />
+            <Route path="admin/users/:id" element={<UserDetails />} />
+            <Route path="owner/dashboard" element={<OwnerDashboard />} />
+            <Route path="owner/vehicles" element={<OwnerVehicles />} />
+          </Route>
         </Route>
       </Routes>
     </div>

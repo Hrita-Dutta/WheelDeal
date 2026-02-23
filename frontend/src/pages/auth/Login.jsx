@@ -27,7 +27,6 @@ const Login = () => {
   const handleLogin = async () => {
     console.log("Login submitted:", { ...formData });
     const result = await dispatch(loginUser(formData));
-
     if (loginUser.fulfilled.match(result)) {
       nav("/");
     }
