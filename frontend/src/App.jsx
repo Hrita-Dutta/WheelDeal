@@ -17,7 +17,8 @@ import VehiclesList from "./pages/VehiclesList";
 import OwnerDashboard from "./pages/owner/OwnerDashboard";
 import OwnerVehicles from "./pages/owner/OwnerVehicles";
 import Bookings from "./pages/Bookings";
-import PrivateRoutes from "./components/layouts/PrivateRoutes";
+import ProtectedRoute from "./components/layouts/ProtectedRoute";
+import Unauthorized from "./pages/Unauthorized";
 
 const App = () => {
   return (
@@ -33,19 +34,28 @@ const App = () => {
           <Route path="vehicles/:id" element={<VehicleDetails />} />
           <Route path="bookings" element={<Bookings />} />
         </Route>
+        <Route path="unauthorized" element={<Unauthorized />} />
 
         {/* Auth Layout */}
         <Route element={<AuthLayout />}>
           <Route path="register" element={<Register />} />
           <Route path="login" element={<Login />} />
         </Route>
-        <Route element={<PrivateRoutes />}>
+
+        <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
-            <Route path="admin/dashboard" element={<AdminDashboard />} />
-            <Route path="admin/users" element={<UsersManagement />} />
-            <Route path="admin/users/:id" element={<UserDetails />} />
-            <Route path="owner/dashboard" element={<OwnerDashboard />} />
-            <Route path="owner/vehicles" element={<OwnerVehicles />} />
+            {/* Admin only */}
+            <Route element={<ProtectedRoute allowedRoles={["admin"]} />}>
+              <Route path="admin/dashboard" element={<AdminDashboard />} />
+              <Route path="admin/users" element={<UsersManagement />} />
+              <Route path="admin/users/:id" element={<UserDetails />} />
+            </Route>
+
+            {/* Owner only */}
+            <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
+              <Route path="owner/dashboard" element={<OwnerDashboard />} />
+              <Route path="owner/vehicles" element={<OwnerVehicles />} />
+            </Route>
           </Route>
         </Route>
       </Routes>
