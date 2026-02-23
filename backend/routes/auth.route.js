@@ -9,4 +9,6 @@ router.post("/register", registerValidation, validate, authController.register);
 
 router.post("/login", authController.login);
 
+// router.get("/profile", isAuth, userController.getProfile);
+
 module.exports = router;

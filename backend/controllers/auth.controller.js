@@ -83,8 +83,6 @@ exports.login = async (req, res, next) => {
     // Generate tokens
     const payload = {
       id: user.id,
-      firstName: user.firstName,
-      lastName: user.lastName,
       email: user.email,
       role: user.role,
       status: user.status,
@@ -105,7 +103,6 @@ exports.login = async (req, res, next) => {
     return res.status(200).json({
       message: "Login successful",
       token: accessToken,
-      refreshToken,
       userId: user.id.toString(),
       firstName: user.firstName,
       lastName: user.lastName,
