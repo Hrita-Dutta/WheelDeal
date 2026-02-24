@@ -26,9 +26,16 @@ const Login = () => {
 
   const handleLogin = async () => {
     console.log("Login submitted:", { ...formData });
+
     const result = await dispatch(loginUser(formData));
+
     if (loginUser.fulfilled.match(result)) {
-      nav("/");
+      // role coming from backend response
+      const role = result.payload.role;
+
+      if (role === "admin") nav("/admin/dashboard");
+      else if (role === "owner") nav("/owner/dashboard");
+      else nav("/");
     }
   };
 
