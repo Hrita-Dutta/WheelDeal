@@ -1,5 +1,5 @@
 import React from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   Home,
   Users,
@@ -11,6 +11,8 @@ import {
   Settings,
   LogOut,
 } from "lucide-react";
+import { useDispatch } from "react-redux";
+import { logout } from "../../../features/auth/authSlice";
 
 const linkClass = ({ isActive }) =>
   `block w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-colors ${
@@ -18,6 +20,13 @@ const linkClass = ({ isActive }) =>
   }`;
 
 const AdminSidebar = () => {
+  const dispatch = useDispatch();
+  const nav = useNavigate();
+
+  const handleLogout = () => {
+    dispatch(logout());
+    nav("/login");
+  };
   return (
     <div className="w-56 bg-[#1E3A5F] min-h-screen  p-4 flex flex-col">
       {/* Logo */}
@@ -72,7 +81,10 @@ const AdminSidebar = () => {
       </nav>
 
       {/* Logout */}
-      <button className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors">
+      <button
+        onClick={handleLogout}
+        className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
+      >
         <LogOut size={18} />
         <span className="text-sm font-medium">Logout</span>
       </button>
