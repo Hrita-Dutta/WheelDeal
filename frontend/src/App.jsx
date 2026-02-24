@@ -19,6 +19,7 @@ import OwnerVehicles from "./pages/owner/OwnerVehicles";
 import Bookings from "./pages/Bookings";
 import ProtectedRoute from "./components/layouts/ProtectedRoute";
 import Unauthorized from "./pages/Unauthorized";
+import CustomerProfile from "./pages/CustomerProfile";
 
 const App = () => {
   return (
@@ -33,6 +34,7 @@ const App = () => {
           <Route path="vehicles" element={<VehiclesList />} />
           <Route path="vehicles/:id" element={<VehicleDetails />} />
           <Route path="bookings" element={<Bookings />} />
+          <Route path="/customer" element={<CustomerProfile />} />
         </Route>
         <Route path="unauthorized" element={<Unauthorized />} />
 

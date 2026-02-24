@@ -1,45 +1,21 @@
 import React, { useMemo, useState } from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, Navigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 
 const Bookings = () => {
-  // Later will replace this with redux auth state
-  const isLoggedIn = false;
+  const { token, user } = useSelector((state) => state.auth);
+
+  const isLoggedIn = !!token;
+
+  // Optional: allow only customer
+  if (isLoggedIn && user && user.role !== "customer") {
+    return <Navigate to="/unauthorized" replace />;
+  }
 
   const [activeTab, setActiveTab] = useState("All");
 
-  const bookings = useMemo(
-    () => [
-      {
-        id: "#BK-0001",
-        number: 1,
-        status: "confirmed",
-        vehicle: "BMW X5",
-        year: "2006",
-        type: "SUV",
-        city: "New York",
-        from: "2025-06-13",
-        to: "2025-06-14",
-        location: "New York",
-        bookedOn: "2025-06-10",
-        totalPrice: "$440",
-      },
-      {
-        id: "#BK-0002",
-        number: 2,
-        status: "pending",
-        vehicle: "Toyota Corolla",
-        year: "2021",
-        type: "Sedan",
-        city: "Chicago",
-        from: "2025-06-12",
-        to: "2025-06-12",
-        location: "Chicago",
-        bookedOn: "2025-06-10",
-        totalPrice: "$130",
-      },
-    ],
-    [],
-  );
+  // Later you will replace this dummy array with API data
+  const bookings = useMemo(() => [], []);
 
   const tabs = ["All", "Confirmed", "Pending"];
 
@@ -54,7 +30,7 @@ const Bookings = () => {
     return "bg-slate-100 text-slate-700";
   };
 
-  // ✅ If not logged in → show login message
+  // If not logged in show login message
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-slate-50">
@@ -90,15 +66,27 @@ const Bookings = () => {
     );
   }
 
-  // ✅ Logged in → show your existing bookings UI
+  // Logged in customer show bookings UI
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="max-w-300 mx-auto px-4 py-10">
         {/* Header */}
         <div className="mb-6">
           <h1 className="text-4xl font-bold text-slate-900">My Bookings</h1>
+
+          {/* Optional: show logged in user info */}
           <p className="mt-2 text-sm text-slate-500">
-            View and manage your all car bookings
+            {user?.firstName ? (
+              <>
+                Welcome,{" "}
+                <span className="font-semibold text-slate-700">
+                  {user.firstName} {user.lastName}
+                </span>{" "}
+                — view and manage your bookings.
+              </>
+            ) : (
+              "View and manage your all car bookings"
+            )}
           </p>
         </div>
 
@@ -176,7 +164,7 @@ const Bookings = () => {
                 </div>
               </div>
 
-              {/* RIGHT SECTION (unchanged) */}
+              {/* RIGHT SECTION */}
               <div className="min-w-55 flex flex-col items-start md:items-end justify-between gap-4">
                 <div className="text-right">
                   <p className="text-sm text-slate-500">Total Price</p>

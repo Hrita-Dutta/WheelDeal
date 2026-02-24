@@ -11,13 +11,13 @@ const Header = () => {
   const dispatch = useDispatch();
 
   const { user, token } = useSelector((state) => state.auth);
-  console.log(token);
+  // console.log(token);
 
   const isLoggedIn = !!token;
 
   const currentUser = user?.firstName + " " + user?.lastName;
 
-  console.log("current user: ", currentUser);
+  // console.log("current user: ", currentUser);
 
   const navigate = useNavigate();
 
@@ -183,7 +183,7 @@ const Header = () => {
 
                     <div className="text-left leading-tight">
                       <div className="text-sm font-semibold text-[#1E3A5F]">
-                        {user?.firstName || "Customer"}
+                        {currentUser || "Customer"}
                       </div>
                       <div className="text-xs text-[#64748B]">
                         {user?.role || "Customer"}
