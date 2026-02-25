@@ -35,3 +35,16 @@ exports.addVehicle = async (req, res, next) => {
     next(err);
   }
 };
+
+exports.getMyVehicles = async (req, res, next) => {
+  try {
+    const vehicles = await db.Vehicle.findAll({
+      where: { ownerId: req.id }, // from isAuth
+      order: [["createdAt", "DESC"]],
+    });
+
+    res.status(200).json({ vehicles });
+  } catch (err) {
+    next(err);
+  }
+};
