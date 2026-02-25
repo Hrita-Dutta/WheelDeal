@@ -20,11 +20,11 @@ import Bookings from "./pages/Bookings";
 import ProtectedRoute from "./components/layouts/ProtectedRoute";
 import Unauthorized from "./pages/Unauthorized";
 import CustomerProfile from "./pages/CustomerProfile";
-import OwnerAddVehicle from "./pages/owner/OwnerAddVehicle";
 import OwnerBookings from "./pages/owner/OwnerBookings";
 import OwnerEarnings from "./pages/owner/OwnerEarnings";
 import OwnerReviews from "./pages/owner/OwnerReviews";
 import OwnerSettings from "./pages/owner/OwnerSettings";
+import AddVehicle from "./pages/owner/OwnerAddVehicle";
 
 const App = () => {
   return (
@@ -62,7 +62,7 @@ const App = () => {
             <Route element={<ProtectedRoute allowedRoles={["owner"]} />}>
               <Route path="owner/dashboard" element={<OwnerDashboard />} />
               <Route path="owner/vehicles" element={<OwnerVehicles />} />
-              <Route path="owner/vehicles/add" element={<OwnerAddVehicle />} />
+              <Route path="owner/vehicles/add" element={<AddVehicle />} />
               <Route path="owner/bookings" element={<OwnerBookings />} />
               <Route path="owner/earnings" element={<OwnerEarnings />} />
               <Route path="owner/reviews" element={<OwnerReviews />} />

@@ -147,7 +147,7 @@ const OwnerVehicles = () => {
           </h2>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px]">
+            <table className="w-full min-w-225">
               <thead>
                 <tr className="text-left border-b">
                   <th className="pb-4 text-sm font-medium text-gray-600">
