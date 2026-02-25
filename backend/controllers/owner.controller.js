@@ -3,28 +3,8 @@ const db = require("../models");
 // ADD Vehicle
 exports.addVehicle = async (req, res, next) => {
   try {
-    const {
-      title,
-      brand,
-      model,
-      year,
-      type,
-      pricePerDay,
-      city,
-      description,
-      imageUrl,
-    } = req.body;
-
     const vehicle = await db.Vehicle.create({
-      title,
-      brand,
-      model,
-      year,
-      type,
-      pricePerDay,
-      city,
-      description,
-      imageUrl,
+      ...req.body,
       ownerId: req.userId, // comes from token via isAuth
     });
 

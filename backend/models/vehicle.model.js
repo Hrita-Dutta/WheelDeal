@@ -1,14 +1,43 @@
+// models/Vehicle.js
 module.exports = (sequelize, DataTypes) => {
-  const Vehicle = sequelize.define("vehicle", {
-    title: { type: DataTypes.STRING, allowNull: false },
+  const Vehicle = sequelize.define("Vehicle", {
+    title: { type: DataTypes.STRING, allowNull: false }, // "Toyota Fortuner 2022"
     brand: { type: DataTypes.STRING, allowNull: false },
     model: { type: DataTypes.STRING, allowNull: false },
     year: { type: DataTypes.STRING, allowNull: false },
-    type: { type: DataTypes.STRING, allowNull: false },
-    pricePerDay: { type: DataTypes.FLOAT, allowNull: false },
-    city: { type: DataTypes.STRING, allowNull: false },
+    vehicleType: {
+      type: DataTypes.ENUM("car", "suv", "van", "bike"),
+      allowNull: false,
+    },
+    plateNumber: { type: DataTypes.STRING, allowNull: false, unique: true },
+    color: { type: DataTypes.STRING, allowNull: true },
+    seats: { type: DataTypes.INTEGER, allowNull: true },
+    // Specifications
+    fuelType: {
+      type: DataTypes.ENUM("petrol", "diesel", "electric", "hybrid"),
+      allowNull: true,
+    },
+    transmission: {
+      type: DataTypes.ENUM("manual", "automatic"),
+      allowNull: true,
+    },
+    mileageKm: { type: DataTypes.INTEGER, allowNull: true },
 
+    // Pricing
+    dailyRate: { type: DataTypes.FLOAT, allowNull: false },
+    weeklyRate: { type: DataTypes.FLOAT, allowNull: true },
+
+    driverOption: {
+      type: DataTypes.ENUM("with_driver", "self_drive", "both"),
+      defaultValue: "self_drive",
+    },
+
+    // Pickup Location
+    city: { type: DataTypes.STRING, allowNull: false },
+    pickupAddress: { type: DataTypes.STRING, allowNull: false }, // landmark / address
     description: { type: DataTypes.TEXT, allowNull: true },
+
+    // Images
     imageUrl: { type: DataTypes.STRING, allowNull: true },
 
     availabilityStatus: {
