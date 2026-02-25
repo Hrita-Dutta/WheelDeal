@@ -11,7 +11,7 @@ exports.generateAccessToken = (user) => {
       status: user.status,
     },
     process.env.ACCESS_TOKEN_SECRET,
-    { expiresIn: "1h" },
+    { expiresIn: "1d" },
   );
 };
 
