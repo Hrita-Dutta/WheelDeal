@@ -5,8 +5,11 @@ const ownerController = require("../controllers/owner.controller.js");
 // Create
 router.post("/vehicles", isAuth, ownerController.addVehicle);
 
-// Read
+// Get All
 router.get("/vehicles", isAuth, ownerController.getMyVehicles);
+
+// Get By Id
+router.get("/vehicles/:id", isAuth, ownerController.getVehicleById);
 
 // Update
 router.put("/vehicles/:id", isAuth, ownerController.updateVehicle);

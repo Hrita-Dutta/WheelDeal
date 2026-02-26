@@ -34,7 +34,7 @@ module.exports = (sequelize, DataTypes) => {
 
     // Pickup Location
     city: { type: DataTypes.STRING, allowNull: false },
-    pickupAddress: { type: DataTypes.STRING, allowNull: false }, // landmark / address
+    pickupAddress: { type: DataTypes.STRING, allowNull: false },
     description: { type: DataTypes.TEXT, allowNull: true },
 
     // Images
