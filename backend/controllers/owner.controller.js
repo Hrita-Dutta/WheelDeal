@@ -62,43 +62,71 @@ exports.getVehicleById = async (req, res) => {
 // UPDATE vehicle
 exports.updateVehicle = async (req, res) => {
   try {
-    const vehicleId = req.params.id;
+    const { id } = req.params;
 
+    // Find vehicle owned by this owner
     const vehicle = await db.Vehicle.findOne({
-      where: { id: vehicleId, ownerId: req.userId },
+      where: {
+        id,
+        ownerId: req.userId, // from isAuth middleware
+      },
     });
 
     if (!vehicle) {
       return res.status(404).json({ message: "Vehicle not found" });
     }
 
-    const allowedFields = [
-      "title",
-      "brand",
-      "model",
-      "year",
-      "type",
-      "pricePerDay",
-      "city",
-      "description",
-      "imageUrl",
-      "availabilityStatus",
-    ];
+    // Update allowed fields
+    const {
+      title,
+      brand,
+      model,
+      year,
+      vehicleType,
+      plateNumber,
+      color,
+      seats,
+      fuelType,
+      transmission,
+      mileageKm,
+      dailyRate,
+      weeklyRate,
+      driverOption,
+      city,
+      pickupAddress,
+      description,
+      availabilityStatus,
+      imageUrl, // optional if saving url string (not file upload)
+    } = req.body;
 
-    allowedFields.forEach((field) => {
-      if (req.body[field] !== undefined) {
-        vehicle[field] = req.body[field];
-      }
+    await vehicle.update({
+      title,
+      brand,
+      model,
+      year,
+      vehicleType,
+      plateNumber,
+      color,
+      seats,
+      fuelType,
+      transmission,
+      mileageKm,
+      dailyRate,
+      weeklyRate,
+      driverOption,
+      city,
+      pickupAddress,
+      description,
+      availabilityStatus,
+      imageUrl,
     });
-
-    await vehicle.save();
 
     return res.status(200).json({
       message: "Vehicle updated successfully",
       vehicle,
     });
   } catch (err) {
-    next(err);
+    return res.status(500).json({ message: err.message });
   }
 };
 

@@ -1,5 +1,5 @@
 module.exports = (sequelize, DataTypes) => {
-  const Booking = sequelize.define("Booking", {
+  const Booking = sequelize.define("booking", {
     startDate: { type: DataTypes.DATEONLY, allowNull: false },
     endDate: { type: DataTypes.DATEONLY, allowNull: false },
 

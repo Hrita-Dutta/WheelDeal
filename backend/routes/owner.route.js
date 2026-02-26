@@ -1,19 +1,20 @@
 const router = require("express").Router();
 const isAuth = require("../middlewares/isAuth.js");
 const ownerController = require("../controllers/owner.controller.js");
+const isOwner = require("../middlewares/isOwner.js");
 
 // Create
-router.post("/vehicles", isAuth, ownerController.addVehicle);
+router.post("/vehicles", isAuth, isOwner, ownerController.addVehicle);
 
 // Get All
-router.get("/vehicles", isAuth, ownerController.getMyVehicles);
+router.get("/vehicles", isAuth, isOwner, ownerController.getMyVehicles);
 
 // Get By Id
-router.get("/vehicles/:id", isAuth, ownerController.getVehicleById);
+router.get("/vehicles/:id", isAuth, isOwner, ownerController.getVehicleById);
 
 // Update
-router.put("/vehicles/:id", isAuth, ownerController.updateVehicle);
+router.put("/vehicles/:id", isAuth, isOwner, ownerController.updateVehicle);
 
 // Delete
-router.delete("/vehicles/:id", isAuth, ownerController.deleteVehicle);
+router.delete("/vehicles/:id", isAuth, isOwner, ownerController.deleteVehicle);
 module.exports = router;
