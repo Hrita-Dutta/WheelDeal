@@ -41,6 +41,7 @@ const validationSchema = yup.object({
     .transform((v, o) => (o === "" || o == null ? undefined : v))
     .typeError("Mileage must be a number")
     .min(0, "Mileage cannot be negative"),
+
   fuelType: yup.string().oneOf(["petrol", "diesel", "electric", "hybrid"]),
   transmission: yup.string().oneOf(["manual", "automatic"]),
   driverOption: yup.string().oneOf(["self_drive", "with_driver", "both"]),
@@ -55,7 +56,7 @@ const AddVehicle = () => {
   const { id } = useParams();
   const isEdit = Boolean(id);
 
-  // token from redux (fallback localStorage)
+  // token from redux
   const tokenFromRedux = useSelector((state) => state.auth.token);
   const token = tokenFromRedux || localStorage.getItem("token");
 
@@ -106,9 +107,7 @@ const AddVehicle = () => {
         return;
       }
 
-      // main image validation
-      const hasMainImage = images[0] || (isEdit && Boolean(imagePreviews[0])); // server url or existing preview
-
+      const hasMainImage = images[0] || (isEdit && Boolean(imagePreviews[0]));
       if (!hasMainImage) {
         setMainImageError("Main image is required");
         setSubmitError("Please fix the errors and try again.");
@@ -175,7 +174,6 @@ const AddVehicle = () => {
 
         const v = res.data.vehicle;
 
-        // set formik values
         formik.setValues({
           title: v.title || "",
           brand: v.brand || "",
@@ -209,6 +207,7 @@ const AddVehicle = () => {
     };
 
     fetchVehicle();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEdit, token]);
 
   const handlePickImage = (index) => (e) => {
@@ -397,6 +396,7 @@ const AddVehicle = () => {
                   name="title"
                   value={formik.values.title}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.title)}
                 />
               </Field>
@@ -406,6 +406,7 @@ const AddVehicle = () => {
                   name="vehicleType"
                   value={formik.values.vehicleType}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.vehicleType)}
                 >
                   <option value="car">Car</option>
@@ -420,6 +421,7 @@ const AddVehicle = () => {
                   name="brand"
                   value={formik.values.brand}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.brand)}
                 />
               </Field>
@@ -429,6 +431,7 @@ const AddVehicle = () => {
                   name="model"
                   value={formik.values.model}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.model)}
                 />
               </Field>
@@ -438,6 +441,7 @@ const AddVehicle = () => {
                   name="year"
                   value={formik.values.year}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.year)}
                 />
               </Field>
@@ -447,6 +451,7 @@ const AddVehicle = () => {
                   name="plateNumber"
                   value={formik.values.plateNumber}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.plateNumber)}
                 />
               </Field>
@@ -456,15 +461,20 @@ const AddVehicle = () => {
                   name="color"
                   value={formik.values.color}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(false)}
                 />
               </Field>
 
               <Field label="Seats" error={formik.errors.seats}>
                 <input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
                   name="seats"
                   value={formik.values.seats}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.seats)}
                 />
               </Field>
@@ -479,6 +489,7 @@ const AddVehicle = () => {
                   name="fuelType"
                   value={formik.values.fuelType}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(false)}
                 >
                   <option value="petrol">Petrol</option>
@@ -493,6 +504,7 @@ const AddVehicle = () => {
                   name="transmission"
                   value={formik.values.transmission}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(false)}
                 >
                   <option value="manual">Manual</option>
@@ -502,9 +514,13 @@ const AddVehicle = () => {
 
               <Field label="Mileage (Km)" error={formik.errors.mileageKm}>
                 <input
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
                   name="mileageKm"
                   value={formik.values.mileageKm}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.mileageKm)}
                 />
               </Field>
@@ -514,6 +530,7 @@ const AddVehicle = () => {
                   name="driverOption"
                   value={formik.values.driverOption}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(false)}
                 >
                   <option value="self_drive">Self Drive</option>
@@ -529,18 +546,26 @@ const AddVehicle = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field label="Daily Rate (Rs) *" error={formik.errors.dailyRate}>
                 <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
                   name="dailyRate"
                   value={formik.values.dailyRate}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.dailyRate)}
                 />
               </Field>
 
               <Field label="Weekly Rate (Rs)" error={formik.errors.weeklyRate}>
                 <input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
                   name="weeklyRate"
                   value={formik.values.weeklyRate}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.weeklyRate)}
                 />
               </Field>
@@ -550,6 +575,7 @@ const AddVehicle = () => {
                   name="city"
                   value={formik.values.city}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.city)}
                 />
               </Field>
@@ -562,6 +588,7 @@ const AddVehicle = () => {
                   name="pickupAddress"
                   value={formik.values.pickupAddress}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(formik.errors.pickupAddress)}
                 />
               </Field>
@@ -571,6 +598,7 @@ const AddVehicle = () => {
                   name="availabilityStatus"
                   value={formik.values.availabilityStatus}
                   onChange={formik.handleChange}
+                  onBlur={formik.handleBlur}
                   className={inputClass(false)}
                 >
                   <option value="available">Available</option>
@@ -588,6 +616,7 @@ const AddVehicle = () => {
                 name="description"
                 value={formik.values.description}
                 onChange={formik.handleChange}
+                onBlur={formik.handleBlur}
                 rows={4}
                 className={inputClass(formik.errors.description)}
               />

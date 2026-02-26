@@ -38,7 +38,7 @@ const OwnerBookings = () => {
       </p>
 
       <div className="bg-white rounded-lg shadow-sm mt-6 p-6 overflow-x-auto">
-        <table className="w-full min-w-[900px]">
+        <table className="w-full min-w-225">
           <thead>
             <tr className="border-b text-left text-sm text-gray-600">
               <th className="pb-3">Booking ID</th>

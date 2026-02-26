@@ -63,6 +63,7 @@ const App = () => {
               <Route path="owner/dashboard" element={<OwnerDashboard />} />
               <Route path="owner/vehicles" element={<OwnerVehicles />} />
               <Route path="owner/vehicles/add" element={<AddVehicle />} />
+              <Route path="owner/vehicles/edit/:id" element={<AddVehicle />} />
               <Route path="owner/bookings" element={<OwnerBookings />} />
               <Route path="owner/earnings" element={<OwnerEarnings />} />
               <Route path="owner/reviews" element={<OwnerReviews />} />
