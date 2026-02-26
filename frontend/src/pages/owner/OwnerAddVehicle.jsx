@@ -1,10 +1,12 @@
-// AddVehicle.jsx  ✅ single-column layout (Photos + all sections one under another)
-import React, { useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { Camera, UploadCloud, X, ArrowLeft, AlertCircle } from "lucide-react";
+import axios from "axios";
+import { useSelector } from "react-redux";
+import { useFormik } from "formik";
 import * as yup from "yup";
 
-const schema = yup.object({
+const validationSchema = yup.object({
   title: yup.string().trim().required("Title is required"),
   brand: yup.string().trim().required("Brand is required"),
   model: yup.string().trim().required("Model is required"),
@@ -50,28 +52,18 @@ const schema = yup.object({
 
 const AddVehicle = () => {
   const nav = useNavigate();
+  const { id } = useParams();
+  const isEdit = Boolean(id);
 
-  const [form, setForm] = useState({
-    title: "",
-    brand: "",
-    model: "",
-    year: "",
-    vehicleType: "car",
-    plateNumber: "",
-    color: "",
-    seats: "",
-    fuelType: "petrol",
-    transmission: "manual",
-    mileageKm: "",
-    dailyRate: "",
-    weeklyRate: "",
-    driverOption: "self_drive",
-    city: "",
-    pickupAddress: "",
-    description: "",
-    availabilityStatus: "available",
-  });
+  // token from redux (fallback localStorage)
+  const tokenFromRedux = useSelector((state) => state.auth.token);
+  const token = tokenFromRedux || localStorage.getItem("token");
 
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+
+  // images UI
   const [images, setImages] = useState([null, null, null, null, null]);
   const [imagePreviews, setImagePreviews] = useState([
     null,
@@ -80,25 +72,144 @@ const AddVehicle = () => {
     null,
     null,
   ]);
-
-  const [errors, setErrors] = useState({});
-  const [submitError, setSubmitError] = useState("");
+  const [mainImageError, setMainImageError] = useState("");
 
   const fileRefs = useRef([]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm((p) => ({ ...p, [name]: value }));
+  const formik = useFormik({
+    initialValues: {
+      title: "",
+      brand: "",
+      model: "",
+      year: "",
+      vehicleType: "car",
+      plateNumber: "",
+      color: "",
+      seats: "",
+      fuelType: "petrol",
+      transmission: "manual",
+      mileageKm: "",
+      dailyRate: "",
+      weeklyRate: "",
+      driverOption: "self_drive",
+      city: "",
+      pickupAddress: "",
+      description: "",
+      availabilityStatus: "available",
+    },
+    validationSchema,
+    validateOnBlur: true,
+    validateOnChange: false,
+    onSubmit: async (values) => {
+      if (!token) {
+        setSubmitError("Token missing. Please login again.");
+        return;
+      }
 
-    // clear field error while typing
-    setErrors((p) => {
-      if (!p[name]) return p;
-      const next = { ...p };
-      delete next[name];
-      return next;
-    });
-    setSubmitError("");
-  };
+      // main image validation
+      const hasMainImage = images[0] || (isEdit && Boolean(imagePreviews[0])); // server url or existing preview
+
+      if (!hasMainImage) {
+        setMainImageError("Main image is required");
+        setSubmitError("Please fix the errors and try again.");
+        return;
+      }
+
+      try {
+        setSaving(true);
+        setSubmitError("");
+        setMainImageError("");
+
+        const payload = {
+          ...values,
+          seats: values.seats === "" ? null : Number(values.seats),
+          mileageKm: values.mileageKm === "" ? null : Number(values.mileageKm),
+          dailyRate: Number(values.dailyRate),
+          weeklyRate:
+            values.weeklyRate === "" ? null : Number(values.weeklyRate),
+        };
+
+        if (!isEdit) {
+          await axios.post(
+            "http://localhost:8080/api/owner/vehicles",
+            payload,
+            {
+              headers: { Authorization: `Bearer ${token}` },
+            },
+          );
+        } else {
+          await axios.put(
+            `http://localhost:8080/api/owner/vehicles/${id}`,
+            payload,
+            { headers: { Authorization: `Bearer ${token}` } },
+          );
+        }
+
+        alert(isEdit ? "Vehicle updated" : "Vehicle added");
+        nav("/owner/vehicles");
+      } catch (err) {
+        setSubmitError(err.response?.data?.message || err.message);
+      } finally {
+        setSaving(false);
+      }
+    },
+  });
+
+  // Fetch vehicle by id (Edit mode)
+  useEffect(() => {
+    const fetchVehicle = async () => {
+      if (!isEdit) return;
+      if (!token) {
+        setSubmitError("Token missing. Please login again.");
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setSubmitError("");
+
+        const res = await axios.get(
+          `http://localhost:8080/api/owner/vehicles/${id}`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        const v = res.data.vehicle;
+
+        // set formik values
+        formik.setValues({
+          title: v.title || "",
+          brand: v.brand || "",
+          model: v.model || "",
+          year: v.year || "",
+          vehicleType: v.vehicleType || "car",
+          plateNumber: v.plateNumber || "",
+          color: v.color || "",
+          seats: v.seats ?? "",
+          fuelType: v.fuelType || "petrol",
+          transmission: v.transmission || "manual",
+          mileageKm: v.mileageKm ?? "",
+          dailyRate: v.dailyRate ?? "",
+          weeklyRate: v.weeklyRate ?? "",
+          driverOption: v.driverOption || "self_drive",
+          city: v.city || "",
+          pickupAddress: v.pickupAddress || "",
+          description: v.description || "",
+          availabilityStatus: v.availabilityStatus || "available",
+        });
+
+        const nextPreviews = [null, null, null, null, null];
+        if (v.imageUrl) nextPreviews[0] = v.imageUrl;
+        setImagePreviews(nextPreviews);
+        setImages([null, null, null, null, null]);
+      } catch (err) {
+        setSubmitError(err.response?.data?.message || err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchVehicle();
+  }, [id, isEdit, token]);
 
   const handlePickImage = (index) => (e) => {
     const file = e.target.files?.[0];
@@ -115,18 +226,13 @@ const AddVehicle = () => {
     setImages(nextFiles);
 
     const nextPreviews = [...imagePreviews];
-    if (nextPreviews[index]) URL.revokeObjectURL(nextPreviews[index]);
+    if (nextPreviews[index]?.startsWith("blob:")) {
+      URL.revokeObjectURL(nextPreviews[index]);
+    }
     nextPreviews[index] = URL.createObjectURL(file);
     setImagePreviews(nextPreviews);
 
-    if (index === 0) {
-      setErrors((p) => {
-        if (!p.mainImage) return p;
-        const next = { ...p };
-        delete next.mainImage;
-        return next;
-      });
-    }
+    if (index === 0) setMainImageError("");
     setSubmitError("");
   };
 
@@ -136,62 +242,24 @@ const AddVehicle = () => {
     setImages(nextFiles);
 
     const nextPreviews = [...imagePreviews];
-    if (nextPreviews[index]) URL.revokeObjectURL(nextPreviews[index]);
+    if (nextPreviews[index]?.startsWith("blob:")) {
+      URL.revokeObjectURL(nextPreviews[index]);
+    }
     nextPreviews[index] = null;
     setImagePreviews(nextPreviews);
   };
 
-  const validateAll = async () => {
-    setSubmitError("");
+  const errorList = Object.values(formik.errors);
 
-    const casted = {
-      ...form,
-      dailyRate: form.dailyRate === "" ? "" : Number(form.dailyRate),
-      weeklyRate: form.weeklyRate === "" ? "" : Number(form.weeklyRate),
-      seats: form.seats === "" ? "" : Number(form.seats),
-      mileageKm: form.mileageKm === "" ? "" : Number(form.mileageKm),
-    };
-
-    try {
-      await schema.validate(casted, { abortEarly: false });
-
-      if (!images[0]) {
-        setErrors((p) => ({ ...p, mainImage: "Main image is required" }));
-        return false;
-      }
-
-      setErrors({});
-      return true;
-    } catch (err) {
-      const next = {};
-      if (err?.inner?.length) {
-        err.inner.forEach((e) => {
-          if (!next[e.path]) next[e.path] = e.message;
-        });
-      } else if (err?.path) {
-        next[err.path] = err.message;
-      }
-      setErrors(next);
-      return false;
-    }
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    const ok = await validateAll();
-    if (!ok) {
-      setSubmitError("Please fix the errors and try again.");
-      return;
-    }
-
-    console.log("Vehicle form:", form);
-    console.log("Images:", images);
-
-    alert("Vehicle listing validated (Connect API)");
-    nav("/owner/vehicles");
-  };
-
-  const errorList = Object.values(errors);
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50 grid place-items-center">
+        <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+          Loading vehicle...
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -209,9 +277,13 @@ const AddVehicle = () => {
             </button>
 
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">Add Vehicle</h1>
+              <h1 className="text-2xl font-bold text-slate-900">
+                {isEdit ? "Edit Vehicle" : "Add Vehicle"}
+              </h1>
               <p className="text-sm text-slate-500">
-                Create a new vehicle listing
+                {isEdit
+                  ? "Update your listing"
+                  : "Create a new vehicle listing"}
               </p>
             </div>
           </div>
@@ -225,17 +297,18 @@ const AddVehicle = () => {
               Cancel
             </button>
             <button
-              type="submit"
-              form="addVehicleForm"
-              className="px-4 py-2 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white"
+              type="button"
+              onClick={formik.handleSubmit}
+              disabled={saving}
+              className="px-4 py-2 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white disabled:opacity-60"
             >
-              Save Vehicle
+              {saving ? "Saving..." : "Save Vehicle"}
             </button>
           </div>
         </div>
 
         {/* Error summary */}
-        {(submitError || errorList.length > 0) && (
+        {(submitError || errorList.length > 0 || mainImageError) && (
           <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4">
             <div className="flex items-center gap-2 text-rose-700 font-semibold">
               <AlertCircle size={18} />
@@ -243,6 +316,7 @@ const AddVehicle = () => {
             </div>
             <ul className="mt-2 list-disc pl-5 text-sm text-rose-700 space-y-1">
               {submitError && <li>{submitError}</li>}
+              {mainImageError && <li>{mainImageError}</li>}
               {errorList.map((m, i) => (
                 <li key={i}>{m}</li>
               ))}
@@ -250,12 +324,12 @@ const AddVehicle = () => {
           </div>
         )}
 
-        {/* ✅ single column form */}
-        <form id="addVehicleForm" onSubmit={handleSubmit} className="space-y-6">
+        {/* single column form */}
+        <form onSubmit={formik.handleSubmit} className="space-y-6">
           {/* Photos */}
           <Section title="Photos" rightHint="Main + 4 optional">
-            {errors.mainImage && (
-              <p className="text-xs text-rose-600 mb-3">{errors.mainImage}</p>
+            {mainImageError && (
+              <p className="text-xs text-rose-600 mb-3">{mainImageError}</p>
             )}
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
@@ -313,31 +387,26 @@ const AddVehicle = () => {
                 </div>
               ))}
             </div>
-
-            <p className="mt-4 text-xs text-slate-500">
-              Tip: Use clear photos. Main image is shown on listings.
-            </p>
           </Section>
 
-          {/* Basic Info */}
+          {/* Basic Information */}
           <Section title="Basic Information">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Title *" error={errors.title}>
+              <Field label="Title *" error={formik.errors.title}>
                 <input
                   name="title"
-                  value={form.title}
-                  onChange={handleChange}
-                  placeholder="eg: Toyota Fortuner 2022"
-                  className={inputClass(errors.title)}
+                  value={formik.values.title}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.title)}
                 />
               </Field>
 
-              <Field label="Vehicle Type *" error={errors.vehicleType}>
+              <Field label="Vehicle Type *" error={formik.errors.vehicleType}>
                 <select
                   name="vehicleType"
-                  value={form.vehicleType}
-                  onChange={handleChange}
-                  className={inputClass(errors.vehicleType)}
+                  value={formik.values.vehicleType}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.vehicleType)}
                 >
                   <option value="car">Car</option>
                   <option value="suv">SUV</option>
@@ -346,76 +415,70 @@ const AddVehicle = () => {
                 </select>
               </Field>
 
-              <Field label="Brand *" error={errors.brand}>
+              <Field label="Brand *" error={formik.errors.brand}>
                 <input
                   name="brand"
-                  value={form.brand}
-                  onChange={handleChange}
-                  placeholder="eg: Toyota"
-                  className={inputClass(errors.brand)}
+                  value={formik.values.brand}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.brand)}
                 />
               </Field>
 
-              <Field label="Model *" error={errors.model}>
+              <Field label="Model *" error={formik.errors.model}>
                 <input
                   name="model"
-                  value={form.model}
-                  onChange={handleChange}
-                  placeholder="eg: Fortuner"
-                  className={inputClass(errors.model)}
+                  value={formik.values.model}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.model)}
                 />
               </Field>
 
-              <Field label="Year *" error={errors.year}>
+              <Field label="Year *" error={formik.errors.year}>
                 <input
                   name="year"
-                  value={form.year}
-                  onChange={handleChange}
-                  placeholder="eg: 2022"
-                  className={inputClass(errors.year)}
+                  value={formik.values.year}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.year)}
                 />
               </Field>
 
-              <Field label="Plate Number *" error={errors.plateNumber}>
+              <Field label="Plate Number *" error={formik.errors.plateNumber}>
                 <input
                   name="plateNumber"
-                  value={form.plateNumber}
-                  onChange={handleChange}
-                  placeholder="eg: BA 2 CHA 1234"
-                  className={inputClass(errors.plateNumber)}
+                  value={formik.values.plateNumber}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.plateNumber)}
                 />
               </Field>
 
               <Field label="Color">
                 <input
                   name="color"
-                  value={form.color}
-                  onChange={handleChange}
-                  placeholder="eg: White"
+                  value={formik.values.color}
+                  onChange={formik.handleChange}
                   className={inputClass(false)}
                 />
               </Field>
 
-              <Field label="Seats" error={errors.seats}>
+              <Field label="Seats" error={formik.errors.seats}>
                 <input
                   name="seats"
-                  value={form.seats}
-                  onChange={handleChange}
-                  placeholder="eg: 7"
-                  className={inputClass(errors.seats)}
+                  value={formik.values.seats}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.seats)}
                 />
               </Field>
             </div>
           </Section>
 
-          {/* Specs */}
+          {/* Specifications */}
           <Section title="Specifications">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <Field label="Fuel Type">
                 <select
                   name="fuelType"
-                  value={form.fuelType}
-                  onChange={handleChange}
+                  value={formik.values.fuelType}
+                  onChange={formik.handleChange}
                   className={inputClass(false)}
                 >
                   <option value="petrol">Petrol</option>
@@ -428,8 +491,8 @@ const AddVehicle = () => {
               <Field label="Transmission">
                 <select
                   name="transmission"
-                  value={form.transmission}
-                  onChange={handleChange}
+                  value={formik.values.transmission}
+                  onChange={formik.handleChange}
                   className={inputClass(false)}
                 >
                   <option value="manual">Manual</option>
@@ -437,21 +500,20 @@ const AddVehicle = () => {
                 </select>
               </Field>
 
-              <Field label="Mileage (Km)" error={errors.mileageKm}>
+              <Field label="Mileage (Km)" error={formik.errors.mileageKm}>
                 <input
                   name="mileageKm"
-                  value={form.mileageKm}
-                  onChange={handleChange}
-                  placeholder="35000"
-                  className={inputClass(errors.mileageKm)}
+                  value={formik.values.mileageKm}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.mileageKm)}
                 />
               </Field>
 
               <Field label="Driver Option">
                 <select
                   name="driverOption"
-                  value={form.driverOption}
-                  onChange={handleChange}
+                  value={formik.values.driverOption}
+                  onChange={formik.handleChange}
                   className={inputClass(false)}
                 >
                   <option value="self_drive">Self Drive</option>
@@ -462,54 +524,53 @@ const AddVehicle = () => {
             </div>
           </Section>
 
-          {/* Pricing + Location */}
+          {/* Pricing & Location */}
           <Section title="Pricing & Location">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Daily Rate (Rs) *" error={errors.dailyRate}>
+              <Field label="Daily Rate (Rs) *" error={formik.errors.dailyRate}>
                 <input
                   name="dailyRate"
-                  value={form.dailyRate}
-                  onChange={handleChange}
-                  placeholder="12000"
-                  className={inputClass(errors.dailyRate)}
+                  value={formik.values.dailyRate}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.dailyRate)}
                 />
               </Field>
 
-              <Field label="Weekly Rate (Rs)" error={errors.weeklyRate}>
+              <Field label="Weekly Rate (Rs)" error={formik.errors.weeklyRate}>
                 <input
                   name="weeklyRate"
-                  value={form.weeklyRate}
-                  onChange={handleChange}
-                  placeholder="70000"
-                  className={inputClass(errors.weeklyRate)}
+                  value={formik.values.weeklyRate}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.weeklyRate)}
                 />
               </Field>
 
-              <Field label="City *" error={errors.city}>
+              <Field label="City *" error={formik.errors.city}>
                 <input
                   name="city"
-                  value={form.city}
-                  onChange={handleChange}
-                  placeholder="Kathmandu"
-                  className={inputClass(errors.city)}
+                  value={formik.values.city}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.city)}
                 />
               </Field>
 
-              <Field label="Pick-up Address *" error={errors.pickupAddress}>
+              <Field
+                label="Pick-up Address *"
+                error={formik.errors.pickupAddress}
+              >
                 <input
                   name="pickupAddress"
-                  value={form.pickupAddress}
-                  onChange={handleChange}
-                  placeholder="Boudha, Kathmandu"
-                  className={inputClass(errors.pickupAddress)}
+                  value={formik.values.pickupAddress}
+                  onChange={formik.handleChange}
+                  className={inputClass(formik.errors.pickupAddress)}
                 />
               </Field>
 
               <Field label="Availability">
                 <select
                   name="availabilityStatus"
-                  value={form.availabilityStatus}
-                  onChange={handleChange}
+                  value={formik.values.availabilityStatus}
+                  onChange={formik.handleChange}
                   className={inputClass(false)}
                 >
                   <option value="available">Available</option>
@@ -520,20 +581,18 @@ const AddVehicle = () => {
 
             <Field
               label="Description"
-              error={errors.description}
+              error={formik.errors.description}
               className="mt-4"
             >
               <textarea
                 name="description"
-                value={form.description}
-                onChange={handleChange}
-                placeholder="Tell customers about your vehicle..."
+                value={formik.values.description}
+                onChange={formik.handleChange}
                 rows={4}
-                className={inputClass(errors.description)}
+                className={inputClass(formik.errors.description)}
               />
             </Field>
 
-            {/* Actions */}
             <div className="mt-6 flex items-center justify-end gap-3">
               <button
                 type="button"
@@ -542,11 +601,13 @@ const AddVehicle = () => {
               >
                 Cancel
               </button>
+
               <button
                 type="submit"
-                className="px-5 py-3 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white"
+                disabled={saving}
+                className="px-5 py-3 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white disabled:opacity-60"
               >
-                Save Vehicle
+                {saving ? "Saving..." : "Save Vehicle"}
               </button>
             </div>
           </Section>
