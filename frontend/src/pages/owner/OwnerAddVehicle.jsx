@@ -1,10 +1,12 @@
+// AddVehicle.jsx
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Camera, UploadCloud, X, ArrowLeft, AlertCircle } from "lucide-react";
 import axios from "axios";
 import { useSelector } from "react-redux";
-import { useFormik } from "formik";
+import { Formik } from "formik";
 import * as yup from "yup";
+import uploadToCloudinary from "../../utils/uploadToClaudinary.js";
 
 const validationSchema = yup.object({
   title: yup.string().trim().required("Title is required"),
@@ -41,7 +43,6 @@ const validationSchema = yup.object({
     .transform((v, o) => (o === "" || o == null ? undefined : v))
     .typeError("Mileage must be a number")
     .min(0, "Mileage cannot be negative"),
-
   fuelType: yup.string().oneOf(["petrol", "diesel", "electric", "hybrid"]),
   transmission: yup.string().oneOf(["manual", "automatic"]),
   driverOption: yup.string().oneOf(["self_drive", "with_driver", "both"]),
@@ -51,12 +52,35 @@ const validationSchema = yup.object({
   availabilityStatus: yup.string().oneOf(["available", "unavailable"]),
 });
 
+const initialValues = {
+  title: "",
+  brand: "",
+  model: "",
+  year: "",
+  vehicleType: "car",
+  plateNumber: "",
+  color: "",
+  seats: "",
+  fuelType: "petrol",
+  transmission: "manual",
+  mileageKm: "",
+  dailyRate: "",
+  weeklyRate: "",
+  driverOption: "self_drive",
+  city: "",
+  pickupAddress: "",
+  description: "",
+  availabilityStatus: "available",
+};
+
+const MAX_IMAGES = 5;
+const MAX_MB = 5;
+
 const AddVehicle = () => {
   const nav = useNavigate();
   const { id } = useParams();
   const isEdit = Boolean(id);
 
-  // token from redux
   const tokenFromRedux = useSelector((state) => state.auth.token);
   const token = tokenFromRedux || localStorage.getItem("token");
 
@@ -64,95 +88,18 @@ const AddVehicle = () => {
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  // images UI
-  const [images, setImages] = useState([null, null, null, null, null]);
-  const [imagePreviews, setImagePreviews] = useState([
-    null,
-    null,
-    null,
-    null,
-    null,
-  ]);
+  // ✅ Cloudinary URLs (this is what we send to backend)
+  const [imageUrls, setImageUrls] = useState(Array(MAX_IMAGES).fill(null)); // [main, opt1..opt4]
+  const [uploadingIndex, setUploadingIndex] = useState(null); // null or 0..4
+
+  // ✅ UI previews (local blob while uploading OR cloud url after upload)
+  const [imagePreviews, setImagePreviews] = useState(
+    Array(MAX_IMAGES).fill(null),
+  );
   const [mainImageError, setMainImageError] = useState("");
 
   const fileRefs = useRef([]);
-
-  const formik = useFormik({
-    initialValues: {
-      title: "",
-      brand: "",
-      model: "",
-      year: "",
-      vehicleType: "car",
-      plateNumber: "",
-      color: "",
-      seats: "",
-      fuelType: "petrol",
-      transmission: "manual",
-      mileageKm: "",
-      dailyRate: "",
-      weeklyRate: "",
-      driverOption: "self_drive",
-      city: "",
-      pickupAddress: "",
-      description: "",
-      availabilityStatus: "available",
-    },
-    validationSchema,
-    validateOnBlur: true,
-    validateOnChange: false,
-    onSubmit: async (values) => {
-      if (!token) {
-        setSubmitError("Token missing. Please login again.");
-        return;
-      }
-
-      const hasMainImage = images[0] || (isEdit && Boolean(imagePreviews[0]));
-      if (!hasMainImage) {
-        setMainImageError("Main image is required");
-        setSubmitError("Please fix the errors and try again.");
-        return;
-      }
-
-      try {
-        setSaving(true);
-        setSubmitError("");
-        setMainImageError("");
-
-        const payload = {
-          ...values,
-          seats: values.seats === "" ? null : Number(values.seats),
-          mileageKm: values.mileageKm === "" ? null : Number(values.mileageKm),
-          dailyRate: Number(values.dailyRate),
-          weeklyRate:
-            values.weeklyRate === "" ? null : Number(values.weeklyRate),
-        };
-
-        if (!isEdit) {
-          await axios.post(
-            "http://localhost:8080/api/owner/vehicles",
-            payload,
-            {
-              headers: { Authorization: `Bearer ${token}` },
-            },
-          );
-        } else {
-          await axios.put(
-            `http://localhost:8080/api/owner/vehicles/${id}`,
-            payload,
-            { headers: { Authorization: `Bearer ${token}` } },
-          );
-        }
-
-        alert(isEdit ? "Vehicle updated" : "Vehicle added");
-        nav("/owner/vehicles");
-      } catch (err) {
-        setSubmitError(err.response?.data?.message || err.message);
-      } finally {
-        setSaving(false);
-      }
-    },
-  });
+  const [fetchedVehicle, setFetchedVehicle] = useState(null);
 
   // Fetch vehicle by id (Edit mode)
   useEffect(() => {
@@ -174,7 +121,7 @@ const AddVehicle = () => {
 
         const v = res.data.vehicle;
 
-        formik.setValues({
+        setFetchedVehicle({
           title: v.title || "",
           brand: v.brand || "",
           model: v.model || "",
@@ -195,10 +142,21 @@ const AddVehicle = () => {
           availabilityStatus: v.availabilityStatus || "available",
         });
 
-        const nextPreviews = [null, null, null, null, null];
-        if (v.imageUrl) nextPreviews[0] = v.imageUrl;
-        setImagePreviews(nextPreviews);
-        setImages([null, null, null, null, null]);
+        // ✅ hydrate existing images in edit
+        // prefer imageUrls[] if backend sends it, else fallback to imageUrl
+        const existingArr = Array.isArray(v.imageUrls) ? v.imageUrls : [];
+        const nextUrls = Array(MAX_IMAGES).fill(null);
+
+        if (existingArr.length) {
+          for (let i = 0; i < Math.min(MAX_IMAGES, existingArr.length); i++) {
+            nextUrls[i] = existingArr[i];
+          }
+        } else if (v.imageUrl) {
+          nextUrls[0] = v.imageUrl;
+        }
+
+        setImageUrls(nextUrls);
+        setImagePreviews(nextUrls);
       } catch (err) {
         setSubmitError(err.response?.data?.message || err.message);
       } finally {
@@ -207,48 +165,95 @@ const AddVehicle = () => {
     };
 
     fetchVehicle();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEdit, token]);
 
-  const handlePickImage = (index) => (e) => {
+  const handlePickImage = (index) => async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const maxMB = 5;
-    if (file.size > maxMB * 1024 * 1024) {
-      setSubmitError(`Image too large. Max ${maxMB}MB allowed.`);
+    if (file.size > MAX_MB * 1024 * 1024) {
+      setSubmitError(`Image too large. Max ${MAX_MB}MB allowed.`);
       return;
     }
 
-    const nextFiles = [...images];
-    nextFiles[index] = file;
-    setImages(nextFiles);
-
-    const nextPreviews = [...imagePreviews];
-    if (nextPreviews[index]?.startsWith("blob:")) {
-      URL.revokeObjectURL(nextPreviews[index]);
-    }
-    nextPreviews[index] = URL.createObjectURL(file);
-    setImagePreviews(nextPreviews);
-
-    if (index === 0) setMainImageError("");
     setSubmitError("");
+    if (index === 0) setMainImageError("");
+
+    // show local preview immediately
+    const localPreview = URL.createObjectURL(file);
+    setImagePreviews((prev) => {
+      const next = [...prev];
+      if (next[index]?.startsWith("blob:")) URL.revokeObjectURL(next[index]);
+      next[index] = localPreview;
+      return next;
+    });
+
+    try {
+      setUploadingIndex(index);
+
+      // upload to cloudinary
+      const { secureUrl } = await uploadToCloudinary(file, "vehicles");
+
+      // save cloud url in both previews and imageUrls
+      setImageUrls((prev) => {
+        const next = [...prev];
+        next[index] = secureUrl;
+        return next;
+      });
+
+      setImagePreviews((prev) => {
+        const next = [...prev];
+        if (next[index]?.startsWith("blob:")) URL.revokeObjectURL(next[index]);
+        next[index] = secureUrl;
+        return next;
+      });
+    } catch (err) {
+      setSubmitError(err.message || "Image upload failed");
+
+      // if upload failed, remove the local preview (optional)
+      setImagePreviews((prev) => {
+        const next = [...prev];
+        if (next[index]?.startsWith("blob:")) URL.revokeObjectURL(next[index]);
+        next[index] = null;
+        return next;
+      });
+
+      setImageUrls((prev) => {
+        const next = [...prev];
+        next[index] = null;
+        return next;
+      });
+    } finally {
+      setUploadingIndex(null);
+    }
   };
 
   const removeImage = (index) => {
-    const nextFiles = [...images];
-    nextFiles[index] = null;
-    setImages(nextFiles);
+    setImagePreviews((prev) => {
+      const next = [...prev];
+      if (next[index]?.startsWith("blob:")) URL.revokeObjectURL(next[index]);
+      next[index] = null;
+      return next;
+    });
 
-    const nextPreviews = [...imagePreviews];
-    if (nextPreviews[index]?.startsWith("blob:")) {
-      URL.revokeObjectURL(nextPreviews[index]);
+    setImageUrls((prev) => {
+      const next = [...prev];
+      next[index] = null;
+      return next;
+    });
+
+    if (index === 0) {
+      setMainImageError("Main image is required");
     }
-    nextPreviews[index] = null;
-    setImagePreviews(nextPreviews);
   };
 
-  const errorList = Object.values(formik.errors);
+  const computePayload = (values) => ({
+    ...values,
+    seats: values.seats === "" ? null : Number(values.seats),
+    mileageKm: values.mileageKm === "" ? null : Number(values.mileageKm),
+    dailyRate: Number(values.dailyRate),
+    weeklyRate: values.weeklyRate === "" ? null : Number(values.weeklyRate),
+  });
 
   if (loading) {
     return (
@@ -259,6 +264,8 @@ const AddVehicle = () => {
       </div>
     );
   }
+
+  const isUploadingAny = uploadingIndex !== null;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -286,361 +293,557 @@ const AddVehicle = () => {
               </p>
             </div>
           </div>
-
-          <div className="hidden sm:flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => nav("/owner/vehicles")}
-              className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-semibold text-slate-700"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={formik.handleSubmit}
-              disabled={saving}
-              className="px-4 py-2 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Save Vehicle"}
-            </button>
-          </div>
         </div>
 
-        {/* Error summary */}
-        {(submitError || errorList.length > 0 || mainImageError) && (
-          <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4">
-            <div className="flex items-center gap-2 text-rose-700 font-semibold">
-              <AlertCircle size={18} />
-              <span>Fix the following:</span>
-            </div>
-            <ul className="mt-2 list-disc pl-5 text-sm text-rose-700 space-y-1">
-              {submitError && <li>{submitError}</li>}
-              {mainImageError && <li>{mainImageError}</li>}
-              {errorList.map((m, i) => (
-                <li key={i}>{m}</li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <Formik
+          initialValues={fetchedVehicle || initialValues}
+          enableReinitialize
+          validationSchema={validationSchema}
+          validateOnBlur
+          validateOnChange={false}
+          onSubmit={async (values, { setSubmitting }) => {
+            if (!token) {
+              setSubmitError("Token missing. Please login again.");
+              setSubmitting(false);
+              return;
+            }
 
-        {/* single column form */}
-        <form onSubmit={formik.handleSubmit} className="space-y-6">
-          {/* Photos */}
-          <Section title="Photos" rightHint="Main + 4 optional">
-            {mainImageError && (
-              <p className="text-xs text-rose-600 mb-3">{mainImageError}</p>
-            )}
+            // must have main image uploaded
+            if (!imageUrls[0]) {
+              setMainImageError("Main image is required");
+              setSubmitError("Please fix the errors and try again.");
+              setSubmitting(false);
+              return;
+            }
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-              {imagePreviews.map((img, idx) => (
-                <div key={idx} className="relative">
-                  <input
-                    ref={(el) => (fileRefs.current[idx] = el)}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handlePickImage(idx)}
-                  />
+            // prevent submit while uploading any image
+            if (isUploadingAny) {
+              setSubmitError("Please wait... image is still uploading.");
+              setSubmitting(false);
+              return;
+            }
 
+            try {
+              setSaving(true);
+              setSubmitError("");
+              setMainImageError("");
+
+              // ✅ send both imageUrl + imageUrls[]
+              const cleanedImageUrls = imageUrls
+                .filter(Boolean)
+                .map((u) => String(u).trim())
+                .filter((u) => u.length > 0)
+                .slice(0, MAX_IMAGES);
+
+              const payload = {
+                ...computePayload(values),
+                imageUrl: cleanedImageUrls[0] || null,
+                imageUrls: cleanedImageUrls,
+              };
+
+              if (!isEdit) {
+                await axios.post(
+                  "http://localhost:8080/api/owner/vehicles",
+                  payload,
+                  {
+                    headers: { Authorization: `Bearer ${token}` },
+                  },
+                );
+              } else {
+                await axios.put(
+                  `http://localhost:8080/api/owner/vehicles/${id}`,
+                  payload,
+                  {
+                    headers: { Authorization: `Bearer ${token}` },
+                  },
+                );
+              }
+
+              alert(isEdit ? "Vehicle updated" : "Vehicle added");
+              nav("/owner/vehicles");
+            } catch (err) {
+              setSubmitError(err.response?.data?.message || err.message);
+            } finally {
+              setSaving(false);
+              setSubmitting(false);
+            }
+          }}
+        >
+          {({
+            values,
+            errors,
+            touched,
+            handleChange,
+            handleBlur,
+            handleSubmit,
+            isSubmitting,
+            submitCount,
+          }) => {
+            const errorList = Object.values(errors);
+            const showSummary =
+              submitError ||
+              mainImageError ||
+              (submitCount > 0 && errorList.length > 0);
+
+            return (
+              <>
+                {/* Action buttons */}
+                <div className="hidden sm:flex items-center justify-end gap-2 mb-4">
                   <button
                     type="button"
-                    onClick={() => fileRefs.current[idx]?.click()}
-                    className={`group relative w-full h-28 rounded-xl border-2 border-dashed overflow-hidden grid place-items-center
-                      ${idx === 0 ? "border-slate-300" : "border-slate-200"}
-                      bg-slate-50 hover:bg-white`}
+                    onClick={() => nav("/owner/vehicles")}
+                    className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-semibold text-slate-700"
                   >
-                    {img ? (
-                      <img
-                        src={img}
-                        alt={`vehicle-${idx}`}
-                        className="absolute inset-0 w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex flex-col items-center gap-2 text-slate-400">
-                        {idx === 0 ? (
-                          <Camera size={18} />
-                        ) : (
-                          <UploadCloud size={18} />
-                        )}
-                        <span className="text-xs font-semibold">
-                          {idx === 0 ? "Main Image" : "Add"}
-                        </span>
-                        <span className="text-[10px] text-slate-400">
-                          Click to upload
-                        </span>
-                      </div>
-                    )}
-                    <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition bg-black/10" />
+                    Cancel
                   </button>
-
-                  {img && (
-                    <button
-                      type="button"
-                      onClick={() => removeImage(idx)}
-                      className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow grid place-items-center hover:bg-slate-100"
-                      title="Remove"
-                    >
-                      <X size={16} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleSubmit}
+                    disabled={saving || isSubmitting || isUploadingAny}
+                    className="px-4 py-2 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white disabled:opacity-60"
+                  >
+                    {isUploadingAny
+                      ? "Uploading..."
+                      : saving
+                        ? "Saving..."
+                        : "Save Vehicle"}
+                  </button>
                 </div>
-              ))}
-            </div>
-          </Section>
 
-          {/* Basic Information */}
-          <Section title="Basic Information">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Title *" error={formik.errors.title}>
-                <input
-                  name="title"
-                  value={formik.values.title}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.title)}
-                />
-              </Field>
+                {/* Error summary */}
+                {showSummary && (
+                  <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4">
+                    <div className="flex items-center gap-2 text-rose-700 font-semibold">
+                      <AlertCircle size={18} />
+                      <span>Fix the following:</span>
+                    </div>
 
-              <Field label="Vehicle Type *" error={formik.errors.vehicleType}>
-                <select
-                  name="vehicleType"
-                  value={formik.values.vehicleType}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.vehicleType)}
-                >
-                  <option value="car">Car</option>
-                  <option value="suv">SUV</option>
-                  <option value="van">Van</option>
-                  <option value="bike">Bike</option>
-                </select>
-              </Field>
+                    <ul className="mt-2 list-disc pl-5 text-sm text-rose-700 space-y-1">
+                      {submitError && <li>{submitError}</li>}
+                      {mainImageError && <li>{mainImageError}</li>}
+                      {submitCount > 0 &&
+                        errorList.map((m, i) => <li key={i}>{m}</li>)}
+                    </ul>
+                  </div>
+                )}
 
-              <Field label="Brand *" error={formik.errors.brand}>
-                <input
-                  name="brand"
-                  value={formik.values.brand}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.brand)}
-                />
-              </Field>
+                <form onSubmit={handleSubmit} className="space-y-6">
+                  {/* Photos */}
+                  <Section title="Photos" rightHint="Main + 4 optional">
+                    {mainImageError && (
+                      <p className="text-xs text-rose-600 mb-3">
+                        {mainImageError}
+                      </p>
+                    )}
 
-              <Field label="Model *" error={formik.errors.model}>
-                <input
-                  name="model"
-                  value={formik.values.model}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.model)}
-                />
-              </Field>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                      {imagePreviews.map((img, idx) => (
+                        <div key={idx} className="relative">
+                          <input
+                            ref={(el) => (fileRefs.current[idx] = el)}
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={handlePickImage(idx)}
+                          />
 
-              <Field label="Year *" error={formik.errors.year}>
-                <input
-                  name="year"
-                  value={formik.values.year}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.year)}
-                />
-              </Field>
+                          <button
+                            type="button"
+                            onClick={() => fileRefs.current[idx]?.click()}
+                            disabled={uploadingIndex === idx}
+                            className={`group relative w-full h-28 rounded-xl border-2 border-dashed overflow-hidden grid place-items-center
+                              ${idx === 0 ? "border-slate-300" : "border-slate-200"}
+                              bg-slate-50 hover:bg-white disabled:opacity-60`}
+                          >
+                            {img ? (
+                              <img
+                                src={img}
+                                alt={`vehicle-${idx}`}
+                                className="absolute inset-0 w-full h-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex flex-col items-center gap-2 text-slate-400">
+                                {idx === 0 ? (
+                                  <Camera size={18} />
+                                ) : (
+                                  <UploadCloud size={18} />
+                                )}
+                                <span className="text-xs font-semibold">
+                                  {idx === 0 ? "Main Image" : "Add"}
+                                </span>
+                                <span className="text-[10px] text-slate-400">
+                                  Click to upload
+                                </span>
+                              </div>
+                            )}
+                            <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition bg-black/10" />
+                          </button>
 
-              <Field label="Plate Number *" error={formik.errors.plateNumber}>
-                <input
-                  name="plateNumber"
-                  value={formik.values.plateNumber}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.plateNumber)}
-                />
-              </Field>
+                          {img && (
+                            <button
+                              type="button"
+                              onClick={() => removeImage(idx)}
+                              className="absolute -top-2 -right-2 w-8 h-8 rounded-full bg-white border border-slate-200 shadow grid place-items-center hover:bg-slate-100"
+                              title="Remove"
+                            >
+                              <X size={16} />
+                            </button>
+                          )}
 
-              <Field label="Color">
-                <input
-                  name="color"
-                  value={formik.values.color}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(false)}
-                />
-              </Field>
+                          {uploadingIndex === idx && (
+                            <div className="mt-2 text-xs text-slate-500">
+                              Uploading image to Cloudinary...
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </Section>
 
-              <Field label="Seats" error={formik.errors.seats}>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  name="seats"
-                  value={formik.values.seats}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.seats)}
-                />
-              </Field>
-            </div>
-          </Section>
+                  {/* Basic Information */}
+                  <Section title="Basic Information">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <Field
+                        label="Title *"
+                        error={
+                          touched.title && errors.title ? errors.title : ""
+                        }
+                      >
+                        <input
+                          name="title"
+                          value={values.title}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(touched.title && errors.title)}
+                        />
+                      </Field>
 
-          {/* Specifications */}
-          <Section title="Specifications">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Fuel Type">
-                <select
-                  name="fuelType"
-                  value={formik.values.fuelType}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(false)}
-                >
-                  <option value="petrol">Petrol</option>
-                  <option value="diesel">Diesel</option>
-                  <option value="electric">Electric</option>
-                  <option value="hybrid">Hybrid</option>
-                </select>
-              </Field>
+                      <Field
+                        label="Vehicle Type *"
+                        error={
+                          touched.vehicleType && errors.vehicleType
+                            ? errors.vehicleType
+                            : ""
+                        }
+                      >
+                        <select
+                          name="vehicleType"
+                          value={values.vehicleType}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(
+                            touched.vehicleType && errors.vehicleType,
+                          )}
+                        >
+                          <option value="car">Car</option>
+                          <option value="suv">SUV</option>
+                          <option value="van">Van</option>
+                          <option value="bike">Bike</option>
+                        </select>
+                      </Field>
 
-              <Field label="Transmission">
-                <select
-                  name="transmission"
-                  value={formik.values.transmission}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(false)}
-                >
-                  <option value="manual">Manual</option>
-                  <option value="automatic">Automatic</option>
-                </select>
-              </Field>
+                      <Field
+                        label="Brand *"
+                        error={
+                          touched.brand && errors.brand ? errors.brand : ""
+                        }
+                      >
+                        <input
+                          name="brand"
+                          value={values.brand}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(touched.brand && errors.brand)}
+                        />
+                      </Field>
 
-              <Field label="Mileage (Km)" error={formik.errors.mileageKm}>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  name="mileageKm"
-                  value={formik.values.mileageKm}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.mileageKm)}
-                />
-              </Field>
+                      <Field
+                        label="Model *"
+                        error={
+                          touched.model && errors.model ? errors.model : ""
+                        }
+                      >
+                        <input
+                          name="model"
+                          value={values.model}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(touched.model && errors.model)}
+                        />
+                      </Field>
 
-              <Field label="Driver Option">
-                <select
-                  name="driverOption"
-                  value={formik.values.driverOption}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(false)}
-                >
-                  <option value="self_drive">Self Drive</option>
-                  <option value="with_driver">With Driver</option>
-                  <option value="both">Both</option>
-                </select>
-              </Field>
-            </div>
-          </Section>
+                      <Field
+                        label="Year *"
+                        error={touched.year && errors.year ? errors.year : ""}
+                      >
+                        <input
+                          name="year"
+                          value={values.year}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(touched.year && errors.year)}
+                        />
+                      </Field>
 
-          {/* Pricing & Location */}
-          <Section title="Pricing & Location">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label="Daily Rate (Rs) *" error={formik.errors.dailyRate}>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  name="dailyRate"
-                  value={formik.values.dailyRate}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.dailyRate)}
-                />
-              </Field>
+                      <Field
+                        label="Plate Number *"
+                        error={
+                          touched.plateNumber && errors.plateNumber
+                            ? errors.plateNumber
+                            : ""
+                        }
+                      >
+                        <input
+                          name="plateNumber"
+                          value={values.plateNumber}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(
+                            touched.plateNumber && errors.plateNumber,
+                          )}
+                        />
+                      </Field>
 
-              <Field label="Weekly Rate (Rs)" error={formik.errors.weeklyRate}>
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  name="weeklyRate"
-                  value={formik.values.weeklyRate}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.weeklyRate)}
-                />
-              </Field>
+                      <Field label="Color">
+                        <input
+                          name="color"
+                          value={values.color}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(false)}
+                        />
+                      </Field>
 
-              <Field label="City *" error={formik.errors.city}>
-                <input
-                  name="city"
-                  value={formik.values.city}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.city)}
-                />
-              </Field>
+                      <Field
+                        label="Seats"
+                        error={
+                          touched.seats && errors.seats ? errors.seats : ""
+                        }
+                      >
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          name="seats"
+                          value={values.seats}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(touched.seats && errors.seats)}
+                        />
+                      </Field>
+                    </div>
+                  </Section>
 
-              <Field
-                label="Pick-up Address *"
-                error={formik.errors.pickupAddress}
-              >
-                <input
-                  name="pickupAddress"
-                  value={formik.values.pickupAddress}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(formik.errors.pickupAddress)}
-                />
-              </Field>
+                  {/* Specifications */}
+                  <Section title="Specifications">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <Field label="Fuel Type">
+                        <select
+                          name="fuelType"
+                          value={values.fuelType}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(false)}
+                        >
+                          <option value="petrol">Petrol</option>
+                          <option value="diesel">Diesel</option>
+                          <option value="electric">Electric</option>
+                          <option value="hybrid">Hybrid</option>
+                        </select>
+                      </Field>
 
-              <Field label="Availability">
-                <select
-                  name="availabilityStatus"
-                  value={formik.values.availabilityStatus}
-                  onChange={formik.handleChange}
-                  onBlur={formik.handleBlur}
-                  className={inputClass(false)}
-                >
-                  <option value="available">Available</option>
-                  <option value="unavailable">Unavailable</option>
-                </select>
-              </Field>
-            </div>
+                      <Field label="Transmission">
+                        <select
+                          name="transmission"
+                          value={values.transmission}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(false)}
+                        >
+                          <option value="manual">Manual</option>
+                          <option value="automatic">Automatic</option>
+                        </select>
+                      </Field>
 
-            <Field
-              label="Description"
-              error={formik.errors.description}
-              className="mt-4"
-            >
-              <textarea
-                name="description"
-                value={formik.values.description}
-                onChange={formik.handleChange}
-                onBlur={formik.handleBlur}
-                rows={4}
-                className={inputClass(formik.errors.description)}
-              />
-            </Field>
+                      <Field
+                        label="Mileage (Km)"
+                        error={
+                          touched.mileageKm && errors.mileageKm
+                            ? errors.mileageKm
+                            : ""
+                        }
+                      >
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={0}
+                          name="mileageKm"
+                          value={values.mileageKm}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(
+                            touched.mileageKm && errors.mileageKm,
+                          )}
+                        />
+                      </Field>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => nav("/owner/vehicles")}
-                className="px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-semibold text-slate-700"
-              >
-                Cancel
-              </button>
+                      <Field label="Driver Option">
+                        <select
+                          name="driverOption"
+                          value={values.driverOption}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(false)}
+                        >
+                          <option value="self_drive">Self Drive</option>
+                          <option value="with_driver">With Driver</option>
+                          <option value="both">Both</option>
+                        </select>
+                      </Field>
+                    </div>
+                  </Section>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-3 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white disabled:opacity-60"
-              >
-                {saving ? "Saving..." : "Save Vehicle"}
-              </button>
-            </div>
-          </Section>
-        </form>
+                  {/* Pricing & Location */}
+                  <Section title="Pricing & Location">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <Field
+                        label="Daily Rate (Rs) *"
+                        error={
+                          touched.dailyRate && errors.dailyRate
+                            ? errors.dailyRate
+                            : ""
+                        }
+                      >
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          name="dailyRate"
+                          value={values.dailyRate}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(
+                            touched.dailyRate && errors.dailyRate,
+                          )}
+                        />
+                      </Field>
+
+                      <Field
+                        label="Weekly Rate (Rs)"
+                        error={
+                          touched.weeklyRate && errors.weeklyRate
+                            ? errors.weeklyRate
+                            : ""
+                        }
+                      >
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          name="weeklyRate"
+                          value={values.weeklyRate}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(
+                            touched.weeklyRate && errors.weeklyRate,
+                          )}
+                        />
+                      </Field>
+
+                      <Field
+                        label="City *"
+                        error={touched.city && errors.city ? errors.city : ""}
+                      >
+                        <input
+                          name="city"
+                          value={values.city}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(touched.city && errors.city)}
+                        />
+                      </Field>
+
+                      <Field
+                        label="Pick-up Address *"
+                        error={
+                          touched.pickupAddress && errors.pickupAddress
+                            ? errors.pickupAddress
+                            : ""
+                        }
+                      >
+                        <input
+                          name="pickupAddress"
+                          value={values.pickupAddress}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(
+                            touched.pickupAddress && errors.pickupAddress,
+                          )}
+                        />
+                      </Field>
+
+                      <Field label="Availability">
+                        <select
+                          name="availabilityStatus"
+                          value={values.availabilityStatus}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(false)}
+                        >
+                          <option value="available">Available</option>
+                          <option value="unavailable">Unavailable</option>
+                        </select>
+                      </Field>
+                    </div>
+
+                    <Field
+                      label="Description"
+                      error={
+                        touched.description && errors.description
+                          ? errors.description
+                          : ""
+                      }
+                      className="mt-4"
+                    >
+                      <textarea
+                        name="description"
+                        value={values.description}
+                        onChange={handleChange}
+                        onBlur={handleBlur}
+                        rows={4}
+                        className={inputClass(
+                          touched.description && errors.description,
+                        )}
+                      />
+                    </Field>
+
+                    <div className="mt-6 flex items-center justify-end gap-3">
+                      <button
+                        type="button"
+                        onClick={() => nav("/owner/vehicles")}
+                        className="px-5 py-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 font-semibold text-slate-700"
+                      >
+                        Cancel
+                      </button>
+
+                      <button
+                        type="submit"
+                        disabled={saving || isSubmitting || isUploadingAny}
+                        className="px-5 py-3 rounded-xl bg-[#FF6D3A] hover:bg-orange-600 font-semibold text-white disabled:opacity-60"
+                      >
+                        {isUploadingAny
+                          ? "Uploading..."
+                          : saving
+                            ? "Saving..."
+                            : "Save Vehicle"}
+                      </button>
+                    </div>
+                  </Section>
+                </form>
+              </>
+            );
+          }}
+        </Formik>
       </div>
     </div>
   );
