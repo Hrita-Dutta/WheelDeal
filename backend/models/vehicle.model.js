@@ -39,6 +39,11 @@ module.exports = (sequelize, DataTypes) => {
 
     // Images
     imageUrl: { type: DataTypes.STRING, allowNull: true },
+    imageUrls: {
+      type: DataTypes.JSON,
+      allowNull: true,
+      defaultValue: [],
+    },
 
     availabilityStatus: {
       type: DataTypes.ENUM("available", "unavailable"),

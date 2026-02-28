@@ -3,15 +3,19 @@ const db = require("../models");
 // ADD Vehicle
 exports.addVehicle = async (req, res, next) => {
   try {
+    const imageUrls = Array.isArray(req.body.imageUrls)
+      ? req.body.imageUrls.slice(0, 5)
+      : [];
     const vehicle = await db.Vehicle.create({
       ...req.body,
-      ownerId: req.userId, // comes from token via isAuth
+      imageUrls,
+      imageUrl: req.body.imageUrl || imageUrls[0] || null, // keep main image
+      ownerId: req.userId,
     });
 
-    return res.status(201).json({
-      message: "Vehicle added successfully",
-      vehicle,
-    });
+    return res
+      .status(201)
+      .json({ message: "Vehicle added successfully", vehicle });
   } catch (err) {
     next(err);
   }
@@ -66,17 +70,14 @@ exports.updateVehicle = async (req, res) => {
 
     // Find vehicle owned by this owner
     const vehicle = await db.Vehicle.findOne({
-      where: {
-        id,
-        ownerId: req.userId, // from isAuth middleware
-      },
+      where: { id, ownerId: req.userId },
     });
 
     if (!vehicle) {
       return res.status(404).json({ message: "Vehicle not found" });
     }
 
-    // Update allowed fields
+    // Read fields from body
     const {
       title,
       brand,
@@ -96,10 +97,34 @@ exports.updateVehicle = async (req, res) => {
       pickupAddress,
       description,
       availabilityStatus,
-      imageUrl, // optional if saving url string (not file upload)
+
+      // images
+      imageUrl, // optional main image
+      imageUrls, // optional array of images
     } = req.body;
 
-    await vehicle.update({
+    // sanitize images
+    const sanitizedImageUrls = Array.isArray(imageUrls)
+      ? imageUrls
+          .filter(Boolean)
+          .map((u) => String(u).trim())
+          .filter((u) => u.length > 0)
+          .slice(0, 5)
+      : null;
+
+    // decide final main image
+    const finalMainImage =
+      (typeof imageUrl === "string" && imageUrl.trim()
+        ? imageUrl.trim()
+        : null) ||
+      (sanitizedImageUrls && sanitizedImageUrls.length
+        ? sanitizedImageUrls[0]
+        : null) ||
+      vehicle.imageUrl ||
+      null;
+
+    // build update payload
+    const updateData = {
       title,
       brand,
       model,
@@ -118,15 +143,22 @@ exports.updateVehicle = async (req, res) => {
       pickupAddress,
       description,
       availabilityStatus,
-      imageUrl,
-    });
+
+      imageUrl: finalMainImage,
+    };
+
+    if (sanitizedImageUrls) {
+      updateData.imageUrls = sanitizedImageUrls;
+    }
+
+    await vehicle.update(updateData);
 
     return res.status(200).json({
       message: "Vehicle updated successfully",
       vehicle,
     });
   } catch (err) {
-    return res.status(500).json({ message: err.message });
+    return res.status(500).json({ message: err.message || "Server error" });
   }
 };
 
