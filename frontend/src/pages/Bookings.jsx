@@ -1,36 +1,99 @@
-import React, { useMemo, useState } from "react";
-import { NavLink, Navigate } from "react-router-dom";
+import React, { useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import { NavLink, Navigate, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import FullPageLoading from "../components/common/FullPageLoading";
+import PageHeader from "../components/common/PageHeader";
+
+const API_BASE = "http://localhost:8080/api";
 
 const Bookings = () => {
-  const { token, user } = useSelector((state) => state.auth);
+  const nav = useNavigate();
+  const tokenFromRedux = useSelector((state) => state.auth.token);
+  const userFromRedux = useSelector((state) => state.auth.user);
+
+  const token = tokenFromRedux || localStorage.getItem("token");
+  const role = userFromRedux?.role || localStorage.getItem("role");
 
   const isLoggedIn = !!token;
 
-  // Optional: allow only customer
-  if (isLoggedIn && user && user.role !== "customer") {
+  // Only customer
+  if (isLoggedIn && role && role !== "customer") {
     return <Navigate to="/unauthorized" replace />;
   }
 
   const [activeTab, setActiveTab] = useState("All");
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
 
-  // Later you will replace this dummy array with API data
-  const bookings = useMemo(() => [], []);
+  const tabs = ["All", "Accepted", "Pending", "Rejected", "Cancelled"];
 
-  const tabs = ["All", "Confirmed", "Pending"];
-
-  const filtered =
-    activeTab === "All"
-      ? bookings
-      : bookings.filter((b) => b.status === activeTab.toLowerCase());
+  const filtered = useMemo(() => {
+    if (activeTab === "All") return bookings;
+    return bookings.filter(
+      (b) => String(b.status || "").toLowerCase() === activeTab.toLowerCase(),
+    );
+  }, [bookings, activeTab]);
 
   const statusBadge = (status) => {
-    if (status === "confirmed") return "bg-emerald-100 text-emerald-700";
-    if (status === "pending") return "bg-rose-100 text-rose-600";
+    const s = String(status || "").toLowerCase();
+    if (s === "accepted") return "bg-emerald-100 text-emerald-700";
+    if (s === "pending") return "bg-amber-100 text-amber-700";
+    if (s === "rejected") return "bg-rose-100 text-rose-700";
+    if (s === "cancelled") return "bg-slate-100 text-slate-700";
     return "bg-slate-100 text-slate-700";
   };
 
-  // If not logged in show login message
+  useEffect(() => {
+    const fetchBookings = async () => {
+      try {
+        setLoading(true);
+        setPageError("");
+
+        const res = await axios.get(`${API_BASE}/bookings/my`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        setBookings(res.data.bookings || []);
+      } catch (err) {
+        setPageError(err.response?.data?.message || err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (token) fetchBookings();
+    else setLoading(false);
+  }, [token]);
+
+  const handleCancel = async (bookingId) => {
+    try {
+      // optimistic UI
+      setBookings((prev) =>
+        prev.map((b) =>
+          b.id === bookingId ? { ...b, status: "cancelled" } : b,
+        ),
+      );
+
+      await axios.patch(
+        `${API_BASE}/bookings/${bookingId}/cancel`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+    } catch (err) {
+      // rollback if failed
+      setPageError(err.response?.data?.message || err.message);
+      // refetch to be safe
+      try {
+        const res = await axios.get(`${API_BASE}/bookings/me`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setBookings(res.data.bookings || []);
+      } catch (_) {}
+    }
+  };
+
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-slate-50">
@@ -57,8 +120,7 @@ const Bookings = () => {
             </div>
 
             <div className="mt-6 text-xs text-slate-400">
-              After logging in, you’ll see all your confirmed and pending
-              bookings here.
+              After logging in, you’ll see all your bookings here.
             </div>
           </div>
         </div>
@@ -66,32 +128,27 @@ const Bookings = () => {
     );
   }
 
-  // Logged in customer show bookings UI
+  if (loading) return <FullPageLoading text="Loading your bookings..." />;
+
   return (
     <div className="min-h-screen bg-slate-50">
-      <div className="max-w-300 mx-auto px-4 py-10">
-        {/* Header */}
-        <div className="mb-6">
-          <h1 className="text-4xl font-bold text-slate-900">My Bookings</h1>
+      <PageHeader
+        crumbs={[
+          { label: "Home", to: "/" },
+          { label: "My Bookings", to: "/bookings" },
+        ]}
+        current="My Bookings"
+      />
 
-          {/* Optional: show logged in user info */}
-          <p className="mt-2 text-sm text-slate-500">
-            {user?.firstName ? (
-              <>
-                Welcome,{" "}
-                <span className="font-semibold text-slate-700">
-                  {user.firstName} {user.lastName}
-                </span>{" "}
-                — view and manage your bookings.
-              </>
-            ) : (
-              "View and manage your all car bookings"
-            )}
-          </p>
-        </div>
+      <div className="mx-auto container px-4 py-8">
+        {pageError && (
+          <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
+            {pageError}
+          </div>
+        )}
 
-        {/* Navigation Tabs */}
-        <div className="flex gap-6 border-b border-slate-200 mb-8">
+        {/* Tabs */}
+        <div className="flex gap-6 border-b border-slate-200 mb-6">
           {tabs.map((tab) => (
             <button
               key={tab}
@@ -107,95 +164,115 @@ const Bookings = () => {
           ))}
         </div>
 
-        {/* Booking Cards */}
-        <div className="space-y-6">
-          {filtered.map((booking) => (
-            <div
-              key={booking.id}
-              className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row gap-6 justify-between"
-            >
-              {/* LEFT SECTION */}
-              <div className="flex gap-6">
-                <div>
-                  <div className="w-50 h-32 rounded-lg bg-slate-100 border border-slate-200 grid place-items-center text-slate-400 text-sm">
-                    Image
-                  </div>
+        {/* List */}
+        <div className="space-y-5">
+          {filtered.map((b) => {
+            const v = b.vehicle; // included from backend include {as:"vehicle"}
+            const title =
+              v?.title || `${v?.brand || ""} ${v?.model || ""}`.trim();
+            const img =
+              (Array.isArray(v?.imageUrls) && v.imageUrls.find(Boolean)) ||
+              v?.imageUrl ||
+              null;
 
-                  <div className="mt-3">
-                    <h3 className="text-base font-semibold text-slate-800">
-                      {booking.vehicle}
-                    </h3>
-                    <p className="text-sm text-slate-500">
-                      {booking.year} • {booking.type} • {booking.city}
-                    </p>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <span className="px-3 py-1 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold">
-                      Booking #{booking.number}
-                    </span>
-
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(
-                        booking.status,
-                      )}`}
-                    >
-                      {booking.status}
-                    </span>
-                  </div>
-
-                  <div className="mb-3">
-                    <p className="text-xs font-semibold text-slate-500">
-                      Rental Period
-                    </p>
-                    <p className="text-sm text-slate-700">
-                      {booking.from} To {booking.to}
-                    </p>
+            return (
+              <div
+                key={b.id}
+                className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col md:flex-row gap-5 justify-between"
+              >
+                {/* Left */}
+                <div className="flex gap-5">
+                  <div className="w-44 h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
+                    {img ? (
+                      <img
+                        src={img}
+                        alt={title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-full w-full grid place-items-center text-slate-400 text-sm">
+                        No image
+                      </div>
+                    )}
                   </div>
 
                   <div>
-                    <p className="text-xs font-semibold text-slate-500">
-                      Pick-up Location
+                    <div className="flex items-center gap-3 mb-3">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-slate-50 text-slate-700">
+                        Booking #{b.id}
+                      </span>
+
+                      <span
+                        className={`px-3 py-1 rounded-full text-xs font-semibold ${statusBadge(
+                          b.status,
+                        )}`}
+                      >
+                        {String(b.status || "").toUpperCase()}
+                      </span>
+                    </div>
+
+                    <div className="text-sm font-semibold text-[#1E3A5F]">
+                      {title || "Vehicle"}
+                    </div>
+                    <div className="mt-1 text-xs text-slate-500">
+                      {v?.year ? `${v.year} Model • ` : ""}
+                      {v?.vehicleType ? v.vehicleType.toUpperCase() : ""}
+                      {v?.city ? ` • ${v.city}` : ""}
+                    </div>
+
+                    <div className="mt-3 text-sm text-slate-700">
+                      <div className="text-xs font-semibold text-slate-500">
+                        Rental Period
+                      </div>
+                      {String(b.startDate).slice(0, 10)} →{" "}
+                      {String(b.endDate).slice(0, 10)}
+                    </div>
+
+                    {v?.pickupAddress && (
+                      <div className="mt-2 text-sm text-slate-700">
+                        <div className="text-xs font-semibold text-slate-500">
+                          Pickup Location
+                        </div>
+                        {v.city}, {v.pickupAddress}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right */}
+                <div className="min-w-[220px] flex flex-col items-start md:items-end justify-between gap-4">
+                  <div className="md:text-right">
+                    <p className="text-sm text-slate-500">Total Price</p>
+                    <p className="text-2xl font-bold text-slate-800">
+                      NPR {Number(b.totalPrice || 0).toLocaleString()}
                     </p>
-                    <p className="text-sm text-slate-700">{booking.location}</p>
+                  </div>
+
+                  <div className="flex gap-3">
+                    <button
+                      type="button"
+                      onClick={() => nav(`/vehicles/${b.vehicleId}`)}
+                      className="px-4 py-2 text-sm font-semibold border border-slate-200 rounded-lg hover:bg-slate-50"
+                    >
+                      View Vehicle
+                    </button>
+
+                    {["pending", "accepted"].includes(
+                      String(b.status || "").toLowerCase(),
+                    ) && (
+                      <button
+                        type="button"
+                        onClick={() => handleCancel(b.id)}
+                        className="px-4 py-2 text-sm font-semibold bg-rose-100 text-rose-700 rounded-lg hover:bg-rose-200"
+                      >
+                        Cancel
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
-
-              {/* RIGHT SECTION */}
-              <div className="min-w-55 flex flex-col items-start md:items-end justify-between gap-4">
-                <div className="text-right">
-                  <p className="text-sm text-slate-500">Total Price</p>
-                  <p className="text-2xl font-bold text-slate-800">
-                    {booking.totalPrice}
-                  </p>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Booked on {booking.bookedOn}
-                  </p>
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    type="button"
-                    className="px-4 py-2 text-sm font-semibold border border-slate-200 rounded-lg hover:bg-slate-100"
-                  >
-                    View Details
-                  </button>
-
-                  {booking.status === "pending" && (
-                    <button
-                      type="button"
-                      className="px-4 py-2 text-sm font-semibold bg-rose-100 text-rose-600 rounded-lg hover:bg-rose-200"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
 
         {filtered.length === 0 && (

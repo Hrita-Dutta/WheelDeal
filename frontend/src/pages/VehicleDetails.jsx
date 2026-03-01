@@ -69,6 +69,8 @@ const VehicleDetails = () => {
   const mainImage = images[activeImageIndex] || null;
 
   const dailyRate = vehicle?.dailyRate ? Number(vehicle.dailyRate) : 0;
+  const driverFeePerDay = Number(vehicle?.driverFeePerDay || 0);
+  const securityDeposit = Number(vehicle?.securityDeposit || 0);
 
   const daysInclusive = useMemo(() => {
     if (!startDate || !endDate) return 0;
@@ -81,11 +83,21 @@ const VehicleDetails = () => {
   }, [startDate, endDate]);
 
   const totalAmount = useMemo(() => {
-    if (!dailyRate || !daysInclusive) return 0;
-    // NOTE: backend currently computes totalPrice = dailyRate * days
-    // driver fee / deposit not included for now.
-    return dailyRate * daysInclusive;
-  }, [dailyRate, daysInclusive]);
+    if (!daysInclusive) return 0;
+
+    const base = dailyRate * daysInclusive;
+    const driverFee =
+      driverOption === "with_driver" ? driverFeePerDay * daysInclusive : 0;
+
+    // deposit is one-time
+    return base + driverFee + securityDeposit;
+  }, [
+    dailyRate,
+    daysInclusive,
+    driverOption,
+    driverFeePerDay,
+    securityDeposit,
+  ]);
 
   const canBook = useMemo(() => {
     if (!vehicle) return false;
@@ -430,6 +442,26 @@ const VehicleDetails = () => {
                 </div>
 
                 {/* Summary */}
+                {driverOption === "with_driver" && driverFeePerDay > 0 && (
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-slate-600">Driver Fee</span>
+                    <span className="font-semibold text-[#1E3A5F]">
+                      NPR{" "}
+                      {(
+                        driverFeePerDay * (daysInclusive || 0)
+                      ).toLocaleString()}
+                    </span>
+                  </div>
+                )}
+
+                {securityDeposit > 0 && (
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-slate-600">Security Deposit</span>
+                    <span className="font-semibold text-[#1E3A5F]">
+                      NPR {securityDeposit.toLocaleString()}
+                    </span>
+                  </div>
+                )}
                 <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600">Daily Rate</span>
