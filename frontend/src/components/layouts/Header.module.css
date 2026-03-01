@@ -1,24 +1,34 @@
-.navLink {
-    color: #64748B;
+.navLink,
+.activeLink {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
 
+    padding: 9px 18px;
+    border-radius: 10px;
+    font-weight: 600;
+
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+
+.navLink {
+    background-color: transparent;
+    color: #64748b;
 }
 
 .navLink:hover {
-    /* font-weight: 600; */
-    color: #23282f;
+    background-color: #f8fafc;
+    color: #1E3A5F;
 }
 
+/* Active link */
 .activeLink {
-    background-color: #FFF7ED;
-    color: #FF6D3A;
-    font-weight: 600;
-    padding: 9px 18px;
-    border-radius: 10px;
-
+    background-color: #fff7ed;
+    color: #ff6d3a;
 }
 
 .activeLink:hover {
-    background-color: #FF6D3A;
-    color: #FFF7ED;
-
+    background-color: #ff6d3a;
+    color: #fff7ed;
 }

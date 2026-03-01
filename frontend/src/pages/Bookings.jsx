@@ -51,7 +51,7 @@ const Bookings = () => {
         setLoading(true);
         setPageError("");
 
-        const res = await axios.get(`${API_BASE}/bookings/my`, {
+        const res = await axios.get(`${API_BASE}/bookings/me`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
@@ -131,7 +131,7 @@ const Bookings = () => {
   if (loading) return <FullPageLoading text="Loading your bookings..." />;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 ">
       <PageHeader
         crumbs={[
           { label: "Home", to: "/" },
@@ -140,7 +140,7 @@ const Bookings = () => {
         current="My Bookings"
       />
 
-      <div className="mx-auto container px-4 py-8">
+      <div className="mx-auto container px-4 py-8 ">
         {pageError && (
           <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
             {pageError}
@@ -148,7 +148,7 @@ const Bookings = () => {
         )}
 
         {/* Tabs */}
-        <div className="flex gap-6 border-b border-slate-200 mb-6">
+        <div className="flex gap-6 border-b border-slate-200 mb-6 ">
           {tabs.map((tab) => (
             <button
               key={tab}
@@ -165,7 +165,7 @@ const Bookings = () => {
         </div>
 
         {/* List */}
-        <div className="space-y-5">
+        <div className="space-y-5 ">
           {filtered.map((b) => {
             const v = b.vehicle; // included from backend include {as:"vehicle"}
             const title =
@@ -178,10 +178,10 @@ const Bookings = () => {
             return (
               <div
                 key={b.id}
-                className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col md:flex-row gap-5 justify-between"
+                className=" bg-white rounded-2xl shadow-sm border border-slate-200 p-5 flex flex-col md:flex-row gap-5 justify-between"
               >
                 {/* Left */}
-                <div className="flex gap-5">
+                <div className="flex gap-5 items-center">
                   <div className="w-44 h-28 rounded-xl overflow-hidden bg-slate-100 border border-slate-200">
                     {img ? (
                       <img
