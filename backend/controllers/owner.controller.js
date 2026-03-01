@@ -1,3 +1,4 @@
+// controllers/owner.controller.js
 const db = require("../models");
 
 // ADD Vehicle
@@ -6,10 +7,15 @@ exports.addVehicle = async (req, res, next) => {
     const imageUrls = Array.isArray(req.body.imageUrls)
       ? req.body.imageUrls.slice(0, 5)
       : [];
+
     const vehicle = await db.Vehicle.create({
       ...req.body,
+
+      // images
       imageUrls,
-      imageUrl: req.body.imageUrl || imageUrls[0] || null, // keep main image
+      imageUrl: req.body.imageUrl || imageUrls[0] || null,
+
+      // owner
       ownerId: req.userId,
     });
 
@@ -21,63 +27,52 @@ exports.addVehicle = async (req, res, next) => {
   }
 };
 
-// GET vehicle
+// GET all vehicles for this owner
 exports.getMyVehicles = async (req, res, next) => {
   try {
     const vehicles = await db.Vehicle.findAll({
-      where: { ownerId: req.userId }, // from isAuth
+      where: { ownerId: req.userId },
       order: [["createdAt", "DESC"]],
     });
 
-    res.status(200).json({ vehicles });
+    return res.status(200).json({ vehicles });
   } catch (err) {
     next(err);
   }
 };
 
-// GET vehicle by Id
-exports.getVehicleById = async (req, res) => {
+// GET vehicle by id (only this owner)
+exports.getVehicleById = async (req, res, next) => {
   try {
-    // only owners
     if (req.role !== "owner") {
       return res.status(403).json({ message: "Only owners can access this" });
     }
 
     const { id } = req.params;
 
-    // find vehicle that belongs to THIS owner
-    const vehicle = await db.Vehicle.findOne({
-      where: {
-        id, // vehicle primary key
-        ownerId: req.userId, // from token
-      },
-    });
-
-    if (!vehicle) {
-      return res.status(404).json({ message: "Vehicle not found" });
-    }
-
-    return res.status(200).json({ vehicle });
-  } catch (err) {
-    return res.status(500).json({ message: err.message || "Server error" });
-  }
-};
-
-// UPDATE vehicle
-exports.updateVehicle = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    // Find vehicle owned by this owner
     const vehicle = await db.Vehicle.findOne({
       where: { id, ownerId: req.userId },
     });
 
-    if (!vehicle) {
-      return res.status(404).json({ message: "Vehicle not found" });
-    }
+    if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
 
-    // Read fields from body
+    return res.status(200).json({ vehicle });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// UPDATE vehicle (only this owner)
+exports.updateVehicle = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const vehicle = await db.Vehicle.findOne({
+      where: { id, ownerId: req.userId },
+    });
+
+    if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
+
     const {
       title,
       brand,
@@ -90,17 +85,23 @@ exports.updateVehicle = async (req, res) => {
       fuelType,
       transmission,
       mileageKm,
+
       dailyRate,
       weeklyRate,
       driverOption,
+
+      // NEW
+      driverFeePerDay,
+      securityDeposit,
+
       city,
       pickupAddress,
       description,
       availabilityStatus,
 
       // images
-      imageUrl, // optional main image
-      imageUrls, // optional array of images
+      imageUrl,
+      imageUrls,
     } = req.body;
 
     // sanitize images
@@ -123,7 +124,6 @@ exports.updateVehicle = async (req, res) => {
       vehicle.imageUrl ||
       null;
 
-    // build update payload
     const updateData = {
       title,
       brand,
@@ -136,9 +136,15 @@ exports.updateVehicle = async (req, res) => {
       fuelType,
       transmission,
       mileageKm,
+
       dailyRate,
       weeklyRate,
       driverOption,
+
+      // NEW
+      driverFeePerDay,
+      securityDeposit,
+
       city,
       pickupAddress,
       description,
@@ -147,9 +153,7 @@ exports.updateVehicle = async (req, res) => {
       imageUrl: finalMainImage,
     };
 
-    if (sanitizedImageUrls) {
-      updateData.imageUrls = sanitizedImageUrls;
-    }
+    if (sanitizedImageUrls) updateData.imageUrls = sanitizedImageUrls;
 
     await vehicle.update(updateData);
 
@@ -158,12 +162,12 @@ exports.updateVehicle = async (req, res) => {
       vehicle,
     });
   } catch (err) {
-    return res.status(500).json({ message: err.message || "Server error" });
+    next(err);
   }
 };
 
-// DELETE vehicle
-exports.deleteVehicle = async (req, res) => {
+// DELETE vehicle (only this owner)
+exports.deleteVehicle = async (req, res, next) => {
   try {
     const vehicleId = req.params.id;
 
@@ -171,9 +175,7 @@ exports.deleteVehicle = async (req, res) => {
       where: { id: vehicleId, ownerId: req.userId },
     });
 
-    if (!vehicle) {
-      return res.status(404).json({ message: "Vehicle not found" });
-    }
+    if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
 
     await vehicle.destroy();
 
@@ -183,17 +185,15 @@ exports.deleteVehicle = async (req, res) => {
   }
 };
 
-// Owner Booking
-
+// Get bookings for vehicles owned by this owner
 exports.getOwnerBookings = async (req, res, next) => {
   try {
-    // isOwner middleware already checks role
     const bookings = await db.Booking.findAll({
       include: [
         {
           model: db.Vehicle,
           as: "vehicle",
-          where: { ownerId: req.userId }, // only this owner's vehicles
+          where: { ownerId: req.userId },
         },
         {
           model: db.User,
@@ -210,6 +210,7 @@ exports.getOwnerBookings = async (req, res, next) => {
   }
 };
 
+// Accept / Reject a pending booking
 exports.updateBookingStatus = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -228,10 +229,12 @@ exports.updateBookingStatus = async (req, res, next) => {
 
     if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-    if (booking.vehicle.ownerId !== req.userId) {
+    // ensure booking belongs to this owner
+    if (!booking.vehicle || booking.vehicle.ownerId !== req.userId) {
       return res.status(403).json({ message: "Access denied" });
     }
 
+    // can only update pending bookings
     if (booking.status !== "pending") {
       return res
         .status(400)
