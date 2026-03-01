@@ -1,104 +1,276 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/common/PageHeader";
+import { useNavigate, useParams } from "react-router-dom";
+import axios from "axios";
+import { useSelector } from "react-redux";
+import FullPageLoading from "../components/common/FullPageLoading";
+
+const API_BASE = "http://localhost:8080/api";
 
 const VehicleDetails = () => {
-  const thumbs = useMemo(
-    () =>
-      Array.from({ length: 6 }).map((_, i) => ({
-        id: i + 1,
-        label: `Turn ${i + 1}`,
-      })),
-    [],
-  );
-  const [activeThumb, setActiveThumb] = useState(1);
+  const nav = useNavigate();
+  const { id } = useParams();
 
-  const similar = useMemo(
-    () => [
-      { name: "Toyota Hilux", year: "2023", price: "NPR 7,500", rating: "4.7" },
-      {
-        name: "Mahindra XUV500",
-        year: "2022",
-        price: "NPR 8,500",
-        rating: "4.5",
-      },
-      { name: "Ford Everest", year: "2022", price: "NPR 9,000", rating: "4.3" },
-      { name: "Isuzu MU-X", year: "2023", price: "NPR 8,000", rating: "4.4" },
-    ],
-    [],
-  );
+  const tokenFromRedux = useSelector((state) => state.auth.token);
+  const token = tokenFromRedux || localStorage.getItem("token");
+  const roleFromRedux = useSelector((state) => state.auth.role);
+  const role = roleFromRedux || localStorage.getItem("role");
+
+  // vehicle data
+  const [vehicle, setVehicle] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
+
+  // booking inputs
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [driverOption, setDriverOption] = useState("self_drive"); // self_drive | with_driver
+  const [bookingError, setBookingError] = useState("");
+  const [bookingSuccess, setBookingSuccess] = useState("");
+  const [bookingLoading, setBookingLoading] = useState(false);
+
+  // gallery
+  const [activeImageIndex, setActiveImageIndex] = useState(0);
+
+  // fetch vehicle
+  useEffect(() => {
+    const fetchVehicle = async () => {
+      try {
+        setLoading(true);
+        setPageError("");
+
+        // change this URL if your public endpoint differs
+        const res = await axios.get(`${API_BASE}/vehicles/${id}`);
+
+        setVehicle(res.data.vehicle);
+        console.log(res);
+
+        setActiveImageIndex(0);
+      } catch (err) {
+        setPageError(err.response?.data?.message || err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchVehicle();
+  }, [id]);
+
+  const images = useMemo(() => {
+    if (!vehicle) return [];
+    const arr = Array.isArray(vehicle.imageUrls)
+      ? vehicle.imageUrls.filter(Boolean)
+      : [];
+    if (arr.length) return arr;
+    if (vehicle.imageUrl) return [vehicle.imageUrl];
+    return [];
+  }, [vehicle]);
+
+  const mainImage = images[activeImageIndex] || null;
+
+  const dailyRate = vehicle?.dailyRate ? Number(vehicle.dailyRate) : 0;
+
+  const daysInclusive = useMemo(() => {
+    if (!startDate || !endDate) return 0;
+    const s = new Date(startDate);
+    const e = new Date(endDate);
+    if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 0;
+    if (e < s) return 0;
+    const diff = (e - s) / (1000 * 60 * 60 * 24);
+    return Math.floor(diff) + 1;
+  }, [startDate, endDate]);
+
+  const totalAmount = useMemo(() => {
+    if (!dailyRate || !daysInclusive) return 0;
+    // NOTE: backend currently computes totalPrice = dailyRate * days
+    // driver fee / deposit not included for now.
+    return dailyRate * daysInclusive;
+  }, [dailyRate, daysInclusive]);
+
+  const canBook = useMemo(() => {
+    if (!vehicle) return false;
+    if (vehicle.availabilityStatus === "unavailable") return false;
+    if (!startDate || !endDate) return false;
+    if (daysInclusive <= 0) return false;
+    return true;
+  }, [vehicle, startDate, endDate, daysInclusive]);
+
+  const handleBook = async () => {
+    setBookingError("");
+    setBookingSuccess("");
+
+    if (!token) {
+      setBookingError("Please login to book a vehicle.");
+      nav("/login");
+      return;
+    }
+
+    if (role && role !== "customer") {
+      setBookingError("Only customers can book vehicles.");
+      return;
+    }
+
+    if (!vehicle) return;
+
+    if (vehicle.availabilityStatus === "unavailable") {
+      setBookingError("This vehicle is currently unavailable.");
+      return;
+    }
+
+    if (!startDate || !endDate) {
+      setBookingError("Please select pickup and return date.");
+      return;
+    }
+
+    if (daysInclusive <= 0) {
+      setBookingError("Return date must be after pickup date.");
+      return;
+    }
+
+    try {
+      setBookingLoading(true);
+
+      await axios.post(
+        `${API_BASE}/bookings`,
+        {
+          vehicleId: vehicle.id,
+          startDate,
+          endDate,
+          driverOption, // optional (only if your backend accepts it)
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      setBookingSuccess("Booking placed! Waiting for owner approval.");
+      // optionally redirect:
+      // nav("/bookings");
+    } catch (err) {
+      setBookingError(err.response?.data?.message || err.message);
+    } finally {
+      setBookingLoading(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <>
+        <FullPageLoading />
+      </>
+    );
+  }
+
+  if (pageError) {
+    return (
+      <>
+        <PageHeader
+          crumbs={[
+            { label: "Home", to: "/" },
+            { label: "Vehicles", to: "/vehicles" },
+          ]}
+          current={
+            vehicle?.title ||
+            `${vehicle?.brand || ""} ${vehicle?.model || ""}`.trim()
+          }
+        />
+        <hr className="border-[#ebebeb] w-6xl mx-auto" />
+        <div className="min-h-screen bg-slate-50 grid place-items-center">
+          <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
+            {pageError}
+          </div>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
-      {/* Top bar */}
-      <PageHeader />
+      <PageHeader
+        crumbs={[
+          { label: "Home", to: "/" },
+          { label: "Vehicles", to: "/vehicles" },
+        ]}
+        current={
+          vehicle?.title ||
+          `${vehicle?.brand || ""} ${vehicle?.model || ""}`.trim()
+        }
+      />
       <hr className="border-[#ebebeb] w-6xl mx-auto" />
-      <div className=" min-h-screen bg-slate-50">
-        {/* Main */}
-        <div className="mx-auto container  py-6">
+
+      <div className="min-h-screen bg-slate-50">
+        <div className="mx-auto container py-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left content */}
             <div className="lg:col-span-8 space-y-6">
               {/* Gallery */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
-                  <div className="flex h-65 items-center justify-center text-slate-400 sm:h-85">
-                    <div className="text-center">
-                      <div className="text-sm">Main Vehicle Image</div>
-                      <div className="mt-2 text-xs">
-                        Active:{" "}
-                        {thumbs.find((t) => t.id === activeThumb)?.label}
+                  {mainImage ? (
+                    <img
+                      src={mainImage}
+                      alt="Vehicle"
+                      className="h-65 w-full object-cover sm:h-85"
+                    />
+                  ) : (
+                    <div className="flex h-65 items-center justify-center text-slate-400 sm:h-85">
+                      No image
+                    </div>
+                  )}
+
+                  {images.length > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveImageIndex(
+                            (i) => (i - 1 + images.length) % images.length,
+                          )
+                        }
+                        className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow hover:bg-white"
+                        aria-label="Previous image"
+                      >
+                        ‹
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveImageIndex((i) => (i + 1) % images.length)
+                        }
+                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow hover:bg-white"
+                        aria-label="Next image"
+                      >
+                        ›
+                      </button>
+                      <div className="absolute bottom-3 right-3 rounded-md bg-[#1E3A5F]/70 px-2 py-1 text-xs text-white">
+                        {activeImageIndex + 1} / {images.length}
                       </div>
+                    </>
+                  )}
+                </div>
+
+                {/* Thumbs */}
+                {images.length > 0 && (
+                  <div className="mt-4 flex items-center gap-2">
+                    <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
+                      {images.slice(0, 6).map((url, idx) => (
+                        <button
+                          key={url + idx}
+                          type="button"
+                          onClick={() => setActiveImageIndex(idx)}
+                          className={[
+                            "min-w-21 rounded-lg border px-3 py-2 text-xs font-medium",
+                            activeImageIndex === idx
+                              ? "border-[#1E3A5F] bg-[#1E3A5F] text-white"
+                              : "border-slate-200 bg-white text-[#1E3A5F] hover:bg-slate-50",
+                          ].join(" ")}
+                        >
+                          {idx === 0 ? "Main" : `Photo ${idx + 1}`}
+                        </button>
+                      ))}
                     </div>
                   </div>
-
-                  {/* gallery controls */}
-                  <button
-                    type="button"
-                    className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow hover:bg-white"
-                    aria-label="Previous image"
-                  >
-                    ‹
-                  </button>
-                  <button
-                    type="button"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/90 p-2 shadow hover:bg-white"
-                    aria-label="Next image"
-                  >
-                    ›
-                  </button>
-
-                  <div className="absolute bottom-3 right-3 rounded-md bg-[#1E3A5F]/70 px-2 py-1 text-xs text-white">
-                    1 / 13
-                  </div>
-                </div>
-
-                {/* Thumbs / turns */}
-                <div className="mt-4 flex items-center gap-2">
-                  <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
-                    {thumbs.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setActiveThumb(t.id)}
-                        className={[
-                          "min-w-21 rounded-lg border px-3 py-2 text-xs font-medium",
-                          activeThumb === t.id
-                            ? "border-[#1E3A5F] bg-[#1E3A5F] text-white"
-                            : "border-slate-200 bg-white text-[#1E3A5F] hover:bg-slate-50",
-                        ].join(" ")}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                  >
-                    +1
-                  </button>
-                </div>
+                )}
               </div>
 
               {/* Title */}
@@ -106,23 +278,28 @@ const VehicleDetails = () => {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <div className="inline-flex items-center gap-2 rounded-md bg-[#FF6D3A]/30 px-2 py-1 text-xs font-semibold text-[#FF6D3A]">
-                      Popular
+                      {vehicle.availabilityStatus === "available"
+                        ? "Available"
+                        : "Unavailable"}
                     </div>
+
                     <h1 className="mt-2 text-2xl font-semibold text-[#1E3A5F]">
-                      Toyota Land Cruiser Prado
+                      {vehicle.title || `${vehicle.brand} ${vehicle.model}`}
                     </h1>
                     <p className="mt-1 text-sm text-slate-500">
-                      2023 Model • TX-L Grade • White
+                      {vehicle.year} Model •{" "}
+                      {vehicle.vehicleType?.toUpperCase()} •{" "}
+                      {vehicle.color || "—"}
                     </p>
                   </div>
 
                   <div className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
                     <span className="text-sm font-semibold text-[#1E3A5F]">
-                      4.8
+                      —
                     </span>
                     <span className="text-amber-500">★★★★★</span>
                     <span className="text-xs text-slate-500">
-                      (124 reviews)
+                      (reviews later)
                     </span>
                   </div>
                 </div>
@@ -134,32 +311,18 @@ const VehicleDetails = () => {
                   Specifications
                 </h2>
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <SpecCard label="Seats" value="7 Passengers" />
-                  <SpecCard label="Fuel Type" value="Diesel" />
-                  <SpecCard label="Transmission" value="Automatic" />
-                  <SpecCard label="Climate" value="AC / Heater" />
+                  <SpecCard
+                    label="Seats"
+                    value={vehicle.seats ? `${vehicle.seats}` : "—"}
+                  />
+                  <SpecCard label="Fuel Type" value={vehicle.fuelType || "—"} />
+                  <SpecCard
+                    label="Transmission"
+                    value={vehicle.transmission || "—"}
+                  />
+                  <SpecCard label="City" value={vehicle.city || "—"} />
                 </div>
               </div>
-
-              {/* Will add later in future */}
-              {/* About
-              <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-[#1E3A5F]">
-                  About This Vehicle
-                </h2>
-                <p className="mt-3 text-sm leading-6 text-slate-600">
-                  The Toyota Land Cruiser Prado is perfect for family trips and
-                  adventure tours across Nepal. With spacious seating, a refined
-                  interior, and strong off-road capability, it’s built for both
-                  city driving and rugged terrain.
-                </p>
-                <button
-                  type="button"
-                  className="mt-3 text-sm font-semibold text-[#FF6D3A] hover:underline"
-                >
-                  Read more →
-                </button>
-              </div> */}
 
               {/* Owner */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -169,14 +332,17 @@ const VehicleDetails = () => {
                 <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-full bg-[#1E3A5F] text-white grid place-items-center text-sm font-semibold">
-                      RT
+                      {(vehicle.owner?.firstName?.[0] || "O") +
+                        (vehicle.owner?.lastName?.[0] || "W")}
                     </div>
                     <div>
                       <div className="text-sm font-semibold text-[#1E3A5F]">
-                        Rajesh Transport Services
+                        {vehicle.owner
+                          ? `${vehicle.owner.firstName} ${vehicle.owner.lastName}`
+                          : "Owner"}
                       </div>
                       <div className="text-xs text-slate-500">
-                        Response rate 98% • Response time within 1 hour
+                        {vehicle.pickupAddress || "Pickup location"}
                       </div>
                     </div>
                   </div>
@@ -189,92 +355,15 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
-              {/* Reviews */}
+              {/* Reviews placeholder */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Customer Reviews
                 </h2>
-
-                <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-12">
-                  <div className="sm:col-span-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-                    <div className="flex items-end gap-2">
-                      <div className="text-3xl font-semibold text-[#1E3A5F]">
-                        4.8
-                      </div>
-                      <div className="pb-1 text-amber-500">★★★★★</div>
-                    </div>
-                    <div className="mt-1 text-xs text-slate-500">
-                      Based on 124 reviews
-                    </div>
-                  </div>
-
-                  <div className="sm:col-span-8 space-y-2">
-                    <RatingBar stars="5" pct={75} />
-                    <RatingBar stars="4" pct={18} />
-                    <RatingBar stars="3" pct={5} />
-                    <RatingBar stars="2" pct={1} />
-                    <RatingBar stars="1" pct={1} />
-                  </div>
-                </div>
-
-                <div className="mt-5 space-y-4">
-                  <ReviewCard
-                    name="Sita Thapa"
-                    date="December 8, 2025"
-                    text="Excellent vehicle and very professional driver. Made our Mustang trip unforgettable. The vehicle was clean and well-maintained."
-                  />
-                  <ReviewCard
-                    name="Hari Bahadur"
-                    date="November 30, 2025"
-                    text="Good vehicle, comfortable ride. Minor delay in pickup but overall satisfied with the service. Would book again for sure."
-                  />
-                </div>
+                <p className="mt-3 text-sm text-slate-600">
+                  Reviews will be available after completed bookings.
+                </p>
               </div>
-              {/* Will at later in future */}
-              {/* Similar */}
-              {/* <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-semibold text-[#1E3A5F]">
-                    Similar Vehicles You May Like
-                  </h2>
-                  <button
-                    type="button"
-                    className="text-sm font-semibold text-[#FF6D3A] hover:underline"
-                  >
-                    View All →
-                  </button>
-                </div>
-
-                <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {similar.map((v) => (
-                    <div
-                      key={v.name}
-                      className="rounded-2xl border border-slate-200 bg-white overflow-hidden"
-                    >
-                      <div className="h-28 bg-slate-50 grid place-items-center text-xs text-slate-400">
-                        Image
-                      </div>
-                      <div className="p-3">
-                        <div className="text-sm font-semibold text-[#1E3A5F]">
-                          {v.name}
-                        </div>
-                        <div className="mt-1 text-xs text-slate-500">
-                          {v.year} • ⭐ {v.rating}
-                        </div>
-                        <div className="mt-2 text-sm font-semibold text-[#1E3A5F]">
-                          {v.price} /day
-                        </div>
-                        <button
-                          type="button"
-                          className="mt-3 w-full rounded-lg bg-[#1E3A5F] px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-                        >
-                          View Details
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div> */}
             </div>
 
             {/* Right booking card */}
@@ -282,28 +371,29 @@ const VehicleDetails = () => {
               <div className="sticky top-6 rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-end justify-between">
                   <div className="text-sm font-semibold text-[#1E3A5F]">
-                    NPR 8,500
+                    NPR {dailyRate.toLocaleString()}
                   </div>
                   <div className="text-xs text-slate-500">/day</div>
-                </div>
-                <div className="mt-1 text-xs text-slate-500">
-                  Driver fee: NPR 1,500/day
                 </div>
 
                 <div className="mt-5 space-y-3">
                   <Field label="Pickup Date">
                     <input
                       type="date"
+                      value={startDate}
+                      min={new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setStartDate(e.target.value)}
                       className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
-                      defaultValue="2025-12-10"
                     />
                   </Field>
 
                   <Field label="Return Date">
                     <input
                       type="date"
+                      value={endDate}
+                      min={startDate || new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setEndDate(e.target.value)}
                       className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
-                      defaultValue="2025-12-23"
                     />
                   </Field>
 
@@ -311,49 +401,48 @@ const VehicleDetails = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
-                        className="rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                        onClick={() => setDriverOption("with_driver")}
+                        className={
+                          driverOption === "with_driver"
+                            ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                            : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                        }
                       >
                         With Driver
                       </button>
                       <button
                         type="button"
-                        className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                        onClick={() => setDriverOption("self_drive")}
+                        className={
+                          driverOption === "self_drive"
+                            ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                            : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                        }
                       >
-                        Without Driver
+                        Self Drive
                       </button>
                     </div>
                   </Field>
 
                   <Field label="Pickup Location">
-                    <select className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300">
-                      <option>Kathmandu, Boudha</option>
-                      <option>Lalitpur, Jawalakhel</option>
-                      <option>Bhaktapur, Suryabinayak</option>
-                    </select>
+                    <div className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                      {vehicle.city}, {vehicle.pickupAddress}
+                    </div>
                   </Field>
                 </div>
 
+                {/* Summary */}
                 <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-600">
-                      Daily Rate (x 13 days)
-                    </span>
+                    <span className="text-slate-600">Daily Rate</span>
                     <span className="font-semibold text-[#1E3A5F]">
-                      NPR 110,500
+                      NPR {dailyRate.toLocaleString()}
                     </span>
                   </div>
                   <div className="mt-2 flex items-center justify-between">
-                    <span className="text-slate-600">
-                      Driver Fee (x 13 days)
-                    </span>
+                    <span className="text-slate-600">Days</span>
                     <span className="font-semibold text-[#1E3A5F]">
-                      NPR 19,500
-                    </span>
-                  </div>
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-slate-600">Security Deposit</span>
-                    <span className="font-semibold text-[#1E3A5F]">
-                      NPR 5,000
+                      {daysInclusive || 0}
                     </span>
                   </div>
 
@@ -362,17 +451,39 @@ const VehicleDetails = () => {
                       Total Amount
                     </span>
                     <span className="font-semibold text-[#FF6D3A]">
-                      NPR 135,000
+                      NPR {totalAmount.toLocaleString()}
                     </span>
                   </div>
                 </div>
 
+                {/* Messages */}
+                {(bookingError || bookingSuccess) && (
+                  <div
+                    className={[
+                      "mt-4 rounded-xl border px-3 py-2 text-sm",
+                      bookingError
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700",
+                    ].join(" ")}
+                  >
+                    {bookingError || bookingSuccess}
+                  </div>
+                )}
+
                 <button
                   type="button"
-                  className="mt-5 w-full rounded-xl bg-[#FF6D3A]/85 px-4 py-3 text-sm font-semibold text-white hover:bg-[#FF6D3A]"
+                  disabled={!canBook || bookingLoading}
+                  onClick={handleBook}
+                  className="mt-5 w-full rounded-xl bg-[#FF6D3A]/85 px-4 py-3 text-sm font-semibold text-white hover:bg-[#FF6D3A] disabled:opacity-60"
                 >
-                  Book Now
+                  {bookingLoading ? "Booking..." : "Book Now"}
                 </button>
+
+                {vehicle.availabilityStatus === "unavailable" && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Owner marked this vehicle as unavailable.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -395,48 +506,9 @@ function SpecCard({ label, value }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-3">
       <div className="text-xs text-slate-500">{label}</div>
-      <div className="mt-1 text-sm font-semibold text-[#1E3A5F]">{value}</div>
-    </div>
-  );
-}
-
-function RatingBar({ stars, pct }) {
-  return (
-    <div className="flex items-center gap-3">
-      <div className="w-10 text-xs text-slate-600">{stars}★</div>
-      <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
-        <div
-          className="h-full w-[0%] bg-[#1E3A5F]"
-          style={{ width: `${pct}%` }}
-        />
+      <div className="mt-1 text-sm font-semibold text-[#1E3A5F]">
+        {String(value)}
       </div>
-      <div className="w-10 text-right text-xs text-slate-500">{pct}%</div>
-    </div>
-  );
-}
-
-function ReviewCard({ name, date, text }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="h-9 w-9 rounded-full bg-[#1E3A5F] text-white grid place-items-center text-xs font-semibold">
-            {name
-              .split(" ")
-              .slice(0, 2)
-              .map((w) => w[0])
-              .join("")
-              .toUpperCase()}
-          </div>
-          <div>
-            <div className="text-sm font-semibold text-[#1E3A5F]">{name}</div>
-            <div className="text-xs text-slate-500">{date}</div>
-          </div>
-        </div>
-        <div className="text-amber-500 text-sm">★★★★★</div>
-      </div>
-
-      <p className="mt-3 text-sm leading-6 text-slate-600">{text}</p>
     </div>
   );
 }
