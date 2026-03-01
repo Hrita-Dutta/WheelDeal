@@ -3,7 +3,7 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const db = require("./models");
-const mainRoute = require("./routes/main.route.js");
+const mainRoute = require("./routes/main.routes.js");
 const cookieParser = require("cookie-parser");
 
 // const sequelize = require("sequelize");

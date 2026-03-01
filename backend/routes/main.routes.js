@@ -5,6 +5,6 @@ const bookingRoute = require("./booking.routes.js");
 
 router.use("/auth", authRoute);
 router.use("/owner", ownerRoute);
-router.use("bookings", bookingRoute);
+router.use("/bookings", bookingRoute);
 
 module.exports = router;

@@ -88,11 +88,11 @@ const AddVehicle = () => {
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  // ✅ Cloudinary URLs (this is what we send to backend)
-  const [imageUrls, setImageUrls] = useState(Array(MAX_IMAGES).fill(null)); // [main, opt1..opt4]
-  const [uploadingIndex, setUploadingIndex] = useState(null); // null or 0..4
+  // Cloudinary URLs
+  const [imageUrls, setImageUrls] = useState(Array(MAX_IMAGES).fill(null));
+  const [uploadingIndex, setUploadingIndex] = useState(null);
 
-  // ✅ UI previews (local blob while uploading OR cloud url after upload)
+  // UI previews (local blob while uploading OR cloud url after upload)
   const [imagePreviews, setImagePreviews] = useState(
     Array(MAX_IMAGES).fill(null),
   );
@@ -142,8 +142,7 @@ const AddVehicle = () => {
           availabilityStatus: v.availabilityStatus || "available",
         });
 
-        // ✅ hydrate existing images in edit
-        // prefer imageUrls[] if backend sends it, else fallback to imageUrl
+        // existing images in edit
         const existingArr = Array.isArray(v.imageUrls) ? v.imageUrls : [];
         const nextUrls = Array(MAX_IMAGES).fill(null);
 
@@ -210,7 +209,7 @@ const AddVehicle = () => {
     } catch (err) {
       setSubmitError(err.message || "Image upload failed");
 
-      // if upload failed, remove the local preview (optional)
+      // if upload failed, remove the local preview
       setImagePreviews((prev) => {
         const next = [...prev];
         if (next[index]?.startsWith("blob:")) URL.revokeObjectURL(next[index]);
@@ -269,10 +268,10 @@ const AddVehicle = () => {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <div className="max-w-5xl mx-auto p-4 sm:p-6">
+      <div className="container mx-auto p-4 sm:p-6">
         {/* Top bar */}
         <div className="flex items-start sm:items-center justify-between gap-4 mb-6">
-          <div className="flex items-center gap-3">
+          <div className="flex items-start gap-3 flex-col">
             <button
               type="button"
               onClick={() => nav(-1)}
@@ -283,7 +282,7 @@ const AddVehicle = () => {
             </button>
 
             <div>
-              <h1 className="text-2xl font-bold text-slate-900">
+              <h1 className="text-3xl font-bold text-slate-900">
                 {isEdit ? "Edit Vehicle" : "Add Vehicle"}
               </h1>
               <p className="text-sm text-slate-500">
@@ -328,7 +327,7 @@ const AddVehicle = () => {
               setSubmitError("");
               setMainImageError("");
 
-              // ✅ send both imageUrl + imageUrls[]
+              // send both imageUrl + imageUrls
               const cleanedImageUrls = imageUrls
                 .filter(Boolean)
                 .map((u) => String(u).trim())
@@ -438,12 +437,12 @@ const AddVehicle = () => {
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                       {imagePreviews.map((img, idx) => (
-                        <div key={idx} className="relative">
+                        <div key={idx} className="relative ">
                           <input
                             ref={(el) => (fileRefs.current[idx] = el)}
                             type="file"
                             accept="image/*"
-                            className="hidden"
+                            className="hidden "
                             onChange={handlePickImage(idx)}
                           />
 
@@ -451,7 +450,7 @@ const AddVehicle = () => {
                             type="button"
                             onClick={() => fileRefs.current[idx]?.click()}
                             disabled={uploadingIndex === idx}
-                            className={`group relative w-full h-28 rounded-xl border-2 border-dashed overflow-hidden grid place-items-center
+                            className={`group relative w-full h-45 rounded-xl border-2 border-dashed overflow-hidden grid place-items-center
                               ${idx === 0 ? "border-slate-300" : "border-slate-200"}
                               bg-slate-50 hover:bg-white disabled:opacity-60`}
                           >
@@ -492,7 +491,7 @@ const AddVehicle = () => {
 
                           {uploadingIndex === idx && (
                             <div className="mt-2 text-xs text-slate-500">
-                              Uploading image to Cloudinary...
+                              Uploading image please wait...
                             </div>
                           )}
                         </div>
