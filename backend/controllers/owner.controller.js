@@ -182,3 +182,66 @@ exports.deleteVehicle = async (req, res) => {
     next(err);
   }
 };
+
+// Owner Booking
+
+exports.getOwnerBookings = async (req, res, next) => {
+  try {
+    // isOwner middleware already checks role
+    const bookings = await db.Booking.findAll({
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId: req.userId }, // only this owner's vehicles
+        },
+        {
+          model: db.User,
+          as: "customer",
+          attributes: ["id", "firstName", "lastName", "email", "phone"],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    return res.status(200).json({ bookings });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateBookingStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!["accepted", "rejected"].includes(status)) {
+      return res
+        .status(400)
+        .json({ message: "Status must be accepted or rejected" });
+    }
+
+    const booking = await db.Booking.findOne({
+      where: { id },
+      include: [{ model: db.Vehicle, as: "vehicle" }],
+    });
+
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    if (booking.vehicle.ownerId !== req.userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    if (booking.status !== "pending") {
+      return res
+        .status(400)
+        .json({ message: "Only pending bookings can be updated" });
+    }
+
+    await booking.update({ status });
+
+    return res.status(200).json({ message: "Booking updated", booking });
+  } catch (err) {
+    next(err);
+  }
+};
