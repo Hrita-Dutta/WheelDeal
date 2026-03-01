@@ -37,12 +37,6 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: "pending",
       },
 
-      // Optional note from customer
-      note: {
-        type: DataTypes.TEXT,
-        allowNull: true,
-      },
-
       // Foreign Key (Customer)
       userId: {
         type: DataTypes.INTEGER,
