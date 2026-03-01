@@ -1,4 +1,3 @@
-// AddVehicle.jsx
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Camera, UploadCloud, X, ArrowLeft, AlertCircle } from "lucide-react";
@@ -7,6 +6,8 @@ import { useSelector } from "react-redux";
 import { Formik } from "formik";
 import * as yup from "yup";
 import uploadToCloudinary from "../../utils/uploadToClaudinary.js";
+
+const API_BASE = "http://localhost:8080/api";
 
 const validationSchema = yup.object({
   title: yup.string().trim().required("Title is required"),
@@ -50,6 +51,16 @@ const validationSchema = yup.object({
   pickupAddress: yup.string().trim().required("Pickup address is required"),
   description: yup.string().trim().max(1000, "Description too long"),
   availabilityStatus: yup.string().oneOf(["available", "unavailable"]),
+  driverFeePerDay: yup
+    .number()
+    .transform((v, o) => (o === "" || o == null ? undefined : v))
+    .typeError("Driver fee must be a number")
+    .min(0, "Driver fee cannot be negative"),
+  securityDeposit: yup
+    .number()
+    .transform((v, o) => (o === "" || o == null ? undefined : v))
+    .typeError("Security deposit must be a number")
+    .min(0, "Deposit cannot be negative"),
 });
 
 const initialValues = {
@@ -71,6 +82,10 @@ const initialValues = {
   pickupAddress: "",
   description: "",
   availabilityStatus: "available",
+
+  // NEW fields
+  driverFeePerDay: "",
+  securityDeposit: "",
 };
 
 const MAX_IMAGES = 5;
@@ -114,10 +129,9 @@ const AddVehicle = () => {
         setLoading(true);
         setSubmitError("");
 
-        const res = await axios.get(
-          `http://localhost:8080/api/owner/vehicles/${id}`,
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
+        const res = await axios.get(`${API_BASE}/owner/vehicles/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
 
         const v = res.data.vehicle;
 
@@ -140,6 +154,8 @@ const AddVehicle = () => {
           pickupAddress: v.pickupAddress || "",
           description: v.description || "",
           availabilityStatus: v.availabilityStatus || "available",
+          driverFeePerDay: v.driverFeePerDay ?? "",
+          securityDeposit: v.securityDeposit ?? "",
         });
 
         // existing images in edit
@@ -241,9 +257,7 @@ const AddVehicle = () => {
       return next;
     });
 
-    if (index === 0) {
-      setMainImageError("Main image is required");
-    }
+    if (index === 0) setMainImageError("Main image is required");
   };
 
   const computePayload = (values) => ({
@@ -252,6 +266,10 @@ const AddVehicle = () => {
     mileageKm: values.mileageKm === "" ? null : Number(values.mileageKm),
     dailyRate: Number(values.dailyRate),
     weeklyRate: values.weeklyRate === "" ? null : Number(values.weeklyRate),
+    driverFeePerDay:
+      values.driverFeePerDay === "" ? 0 : Number(values.driverFeePerDay),
+    securityDeposit:
+      values.securityDeposit === "" ? 0 : Number(values.securityDeposit),
   });
 
   if (loading) {
@@ -307,7 +325,6 @@ const AddVehicle = () => {
               return;
             }
 
-            // must have main image uploaded
             if (!imageUrls[0]) {
               setMainImageError("Main image is required");
               setSubmitError("Please fix the errors and try again.");
@@ -315,7 +332,6 @@ const AddVehicle = () => {
               return;
             }
 
-            // prevent submit while uploading any image
             if (isUploadingAny) {
               setSubmitError("Please wait... image is still uploading.");
               setSubmitting(false);
@@ -327,7 +343,6 @@ const AddVehicle = () => {
               setSubmitError("");
               setMainImageError("");
 
-              // send both imageUrl + imageUrls
               const cleanedImageUrls = imageUrls
                 .filter(Boolean)
                 .map((u) => String(u).trim())
@@ -341,21 +356,13 @@ const AddVehicle = () => {
               };
 
               if (!isEdit) {
-                await axios.post(
-                  "http://localhost:8080/api/owner/vehicles",
-                  payload,
-                  {
-                    headers: { Authorization: `Bearer ${token}` },
-                  },
-                );
+                await axios.post(`${API_BASE}/owner/vehicles`, payload, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
               } else {
-                await axios.put(
-                  `http://localhost:8080/api/owner/vehicles/${id}`,
-                  payload,
-                  {
-                    headers: { Authorization: `Bearer ${token}` },
-                  },
-                );
+                await axios.put(`${API_BASE}/owner/vehicles/${id}`, payload, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
               }
 
               alert(isEdit ? "Vehicle updated" : "Vehicle added");
@@ -513,6 +520,7 @@ const AddVehicle = () => {
                           value={values.title}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. Toyota Fortuner 2022"
                           className={inputClass(touched.title && errors.title)}
                         />
                       </Field>
@@ -552,6 +560,7 @@ const AddVehicle = () => {
                           value={values.brand}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. Toyota"
                           className={inputClass(touched.brand && errors.brand)}
                         />
                       </Field>
@@ -567,6 +576,7 @@ const AddVehicle = () => {
                           value={values.model}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. Fortuner"
                           className={inputClass(touched.model && errors.model)}
                         />
                       </Field>
@@ -580,6 +590,7 @@ const AddVehicle = () => {
                           value={values.year}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. 2022"
                           className={inputClass(touched.year && errors.year)}
                         />
                       </Field>
@@ -597,6 +608,7 @@ const AddVehicle = () => {
                           value={values.plateNumber}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. BA 12 PA 3456"
                           className={inputClass(
                             touched.plateNumber && errors.plateNumber,
                           )}
@@ -609,6 +621,7 @@ const AddVehicle = () => {
                           value={values.color}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. Black"
                           className={inputClass(false)}
                         />
                       </Field>
@@ -627,6 +640,7 @@ const AddVehicle = () => {
                           value={values.seats}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. 5"
                           className={inputClass(touched.seats && errors.seats)}
                         />
                       </Field>
@@ -680,6 +694,7 @@ const AddVehicle = () => {
                           value={values.mileageKm}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. 45000"
                           className={inputClass(
                             touched.mileageKm && errors.mileageKm,
                           )}
@@ -721,6 +736,7 @@ const AddVehicle = () => {
                           value={values.dailyRate}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. 6000"
                           className={inputClass(
                             touched.dailyRate && errors.dailyRate,
                           )}
@@ -743,8 +759,57 @@ const AddVehicle = () => {
                           value={values.weeklyRate}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. 35000"
                           className={inputClass(
                             touched.weeklyRate && errors.weeklyRate,
+                          )}
+                        />
+                      </Field>
+
+                      {/* NEW: Driver Fee Per Day */}
+                      <Field
+                        label="Driver Fee / Day (Rs)"
+                        error={
+                          touched.driverFeePerDay && errors.driverFeePerDay
+                            ? errors.driverFeePerDay
+                            : ""
+                        }
+                      >
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          name="driverFeePerDay"
+                          value={values.driverFeePerDay}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          placeholder="e.g. 1500"
+                          className={inputClass(
+                            touched.driverFeePerDay && errors.driverFeePerDay,
+                          )}
+                        />
+                      </Field>
+
+                      {/* NEW: Security Deposit */}
+                      <Field
+                        label="Security Deposit (Rs)"
+                        error={
+                          touched.securityDeposit && errors.securityDeposit
+                            ? errors.securityDeposit
+                            : ""
+                        }
+                      >
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          name="securityDeposit"
+                          value={values.securityDeposit}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          placeholder="e.g. 10000"
+                          className={inputClass(
+                            touched.securityDeposit && errors.securityDeposit,
                           )}
                         />
                       </Field>
@@ -758,6 +823,7 @@ const AddVehicle = () => {
                           value={values.city}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. Kathmandu"
                           className={inputClass(touched.city && errors.city)}
                         />
                       </Field>
@@ -775,6 +841,7 @@ const AddVehicle = () => {
                           value={values.pickupAddress}
                           onChange={handleChange}
                           onBlur={handleBlur}
+                          placeholder="e.g. New Baneshwor, Kathmandu"
                           className={inputClass(
                             touched.pickupAddress && errors.pickupAddress,
                           )}
@@ -810,6 +877,7 @@ const AddVehicle = () => {
                         onChange={handleChange}
                         onBlur={handleBlur}
                         rows={4}
+                        placeholder="Write a short description (condition, features, pickup details...)"
                         className={inputClass(
                           touched.description && errors.description,
                         )}

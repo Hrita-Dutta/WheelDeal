@@ -240,7 +240,7 @@ const Bookings = () => {
                 </div>
 
                 {/* Right */}
-                <div className="min-w-[220px] flex flex-col items-start md:items-end justify-between gap-4">
+                <div className="min-w-55 flex flex-col items-start md:items-end justify-between gap-4">
                   <div className="md:text-right">
                     <p className="text-sm text-slate-500">Total Price</p>
                     <p className="text-2xl font-bold text-slate-800">
