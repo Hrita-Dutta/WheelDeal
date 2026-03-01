@@ -24,6 +24,13 @@ exports.createBooking = async (req, res, next) => {
         .json({ message: "vehicleId, startDate, endDate are required" });
     }
 
+    const safeDriverOption = driverOption || "self_drive";
+    if (!["self_drive", "with_driver"].includes(safeDriverOption)) {
+      return res
+        .status(400)
+        .json({ message: "driverOption must be self_drive or with_driver" });
+    }
+
     if (new Date(endDate) < new Date(startDate)) {
       return res
         .status(400)
@@ -33,7 +40,6 @@ exports.createBooking = async (req, res, next) => {
     const vehicle = await db.Vehicle.findByPk(vehicleId);
     if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
 
-    // block booking if vehicle is unavailable
     if (vehicle.availabilityStatus === "unavailable") {
       return res
         .status(409)
@@ -62,17 +68,32 @@ exports.createBooking = async (req, res, next) => {
         .json({ message: "Vehicle is already booked for these dates" });
     }
 
-    // Compute price snapshot
+    // ✅ Price computation (backend = source of truth)
     const days = daysInclusive(startDate, endDate);
-    const totalPrice = Number(vehicle.dailyRate) * days;
+
+    const dailyRate = Number(vehicle.dailyRate || 0);
+    const driverFeePerDay = Number(vehicle.driverFeePerDay || 0);
+    const deposit = Number(vehicle.securityDeposit || 0);
+
+    const subtotal = dailyRate * days;
+    const driverFeeTotal =
+      safeDriverOption === "with_driver" ? driverFeePerDay * days : 0;
+    const grandTotal = subtotal + driverFeeTotal + deposit;
 
     const booking = await db.Booking.create({
       userId: req.userId,
       vehicleId,
       startDate,
       endDate,
-      driverOption: driverOption || null,
-      totalPrice,
+      driverOption: safeDriverOption,
+      days,
+      dailyRateAtBooking: dailyRate,
+      driverFeePerDayAtBooking: driverFeePerDay,
+      securityDepositAtBooking: deposit,
+      subtotal,
+      driverFeeTotal,
+      grandTotal,
+
       status: "pending",
     });
 

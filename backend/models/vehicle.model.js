@@ -45,6 +45,18 @@ module.exports = (sequelize, DataTypes) => {
       defaultValue: [],
     },
 
+    // Fee
+    driverFeePerDay: {
+      type: DataTypes.FLOAT,
+      allowNull: true,
+      defaultValue: 0,
+    },
+    securityDeposit: {
+      type: DataTypes.FLOAT,
+      allowNull: true,
+      defaultValue: 0,
+    },
+
     availabilityStatus: {
       type: DataTypes.ENUM("available", "unavailable"),
       defaultValue: "available",
