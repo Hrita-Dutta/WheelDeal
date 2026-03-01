@@ -17,4 +17,14 @@ router.put("/vehicles/:id", isAuth, isOwner, ownerController.updateVehicle);
 
 // Delete
 router.delete("/vehicles/:id", isAuth, isOwner, ownerController.deleteVehicle);
+
+// Booking
+router.get("/bookings", isAuth, isOwner, ownerController.getOwnerBookings);
+router.patch(
+  "/bookings/:id/status",
+  isAuth,
+  isOwner,
+  ownerController.updateBookingStatus,
+);
+
 module.exports = router;
