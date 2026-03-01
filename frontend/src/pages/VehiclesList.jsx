@@ -1,81 +1,172 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
+import axios from "axios";
+import VehicleCard from "../components/widgets/VehicleCard";
+import FullPageLoading from "../components/common/FullPageLoading";
+import PageHeader from "../components/common/PageHeader";
+
+const API_BASE = "http://localhost:8080/api";
 
 const VehiclesList = () => {
-  const vehicles = useMemo(
-    () => [
-      {
-        id: 1,
-        name: "Toyota Land Cruiser",
-        subtitle: "Prado 2022 • With Driver",
-        rating: 4.8,
-        reviews: 124,
-        price: "NPR 8,500",
-        badges: ["7 Seats", "Diesel", "Auto", "AC"],
-      },
-      {
-        id: 2,
-        name: "Suzuki Swift",
-        subtitle: "2023 Model • Without Driver",
-        rating: 4.9,
-        reviews: 89,
-        price: "NPR 3,500",
-        badges: ["5 Seats", "Petrol", "Manual", "AC"],
-      },
-      {
-        id: 3,
-        name: "Hyundai Creta",
-        subtitle: "2022 Model • With Driver",
-        rating: 4.7,
-        reviews: 56,
-        price: "NPR 5,500",
-        badges: ["5 Seats", "Petrol", "Auto", "AC"],
-      },
-      {
-        id: 4,
-        name: "Honda City",
-        subtitle: "2023 Model • Without Driver",
-        rating: 4.6,
-        reviews: 78,
-        price: "NPR 4,500",
-        badges: ["5 Seats", "Petrol", "Auto", "AC"],
-      },
-      {
-        id: 5,
-        name: "Royal Enfield Classic",
-        subtitle: "350cc • Without Driver",
-        rating: 4.9,
-        reviews: 67,
-        price: "NPR 2,000",
-        badges: ["2 Seats", "Petrol", "Manual", "AC"],
-      },
-      {
-        id: 6,
-        name: "Toyota Fortuner",
-        subtitle: "2022 Model • With Driver",
-        rating: 4.8,
-        reviews: 92,
-        price: "NPR 12,000",
-        badges: ["7 Seats", "Diesel", "Auto", "AC"],
-      },
-    ],
-    [],
-  );
+  const [vehicles, setVehicles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [pageError, setPageError] = useState("");
+
+  // Filters
+  const [location, setLocation] = useState("");
+  const [type, setType] = useState("All Types");
+
+  const [maxPrice, setMaxPrice] = useState(20000); // slider max
+  const [seatsGroup, setSeatsGroup] = useState("any"); // any | 2-4 | 5-6 | 7+
+  const [transmission, setTransmission] = useState("any"); // any | manual | automatic
+  const [driverOption, setDriverOption] = useState("any"); // any | self_drive | with_driver
+  const [availability, setAvailability] = useState("any"); // any | available | unavailable
+
+  // fetch vehicles
+  useEffect(() => {
+    const fetchVehicles = async () => {
+      try {
+        setLoading(true);
+        setPageError("");
+
+        const res = await axios.get(`${API_BASE}/vehicles`);
+        setVehicles(res.data.vehicles || []);
+      } catch (err) {
+        setPageError(err.response?.data?.message || err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchVehicles();
+  }, []);
+
+  // For slider UX: set a sensible maximum based on data
+  const computedMaxPrice = useMemo(() => {
+    const prices = vehicles
+      .map((v) => Number(v.dailyRate || 0))
+      .filter((n) => Number.isFinite(n) && n > 0);
+
+    if (!prices.length) return 20000;
+
+    const max = Math.max(...prices);
+    // round up to nearest 500
+    return Math.ceil(max / 500) * 500;
+  }, [vehicles]);
+
+  // keep slider within computed max
+  useEffect(() => {
+    if (maxPrice > computedMaxPrice) setMaxPrice(computedMaxPrice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [computedMaxPrice]);
+
+  const filteredVehicles = useMemo(() => {
+    return vehicles.filter((v) => {
+      // Location (city contains)
+      const matchLocation = location
+        ? String(v.city || "")
+            .toLowerCase()
+            .includes(location.toLowerCase())
+        : true;
+
+      // Vehicle type
+      const matchType =
+        type === "All Types"
+          ? true
+          : String(v.vehicleType || "").toLowerCase() === type.toLowerCase();
+
+      // Price
+      const price = Number(v.dailyRate || 0);
+      const matchPrice =
+        Number.isFinite(price) && price > 0 ? price <= maxPrice : true;
+
+      // Seats group
+      const seats = Number(v.seats || 0);
+      const matchSeats =
+        seatsGroup === "any"
+          ? true
+          : seatsGroup === "2-4"
+            ? seats >= 2 && seats <= 4
+            : seatsGroup === "5-6"
+              ? seats >= 5 && seats <= 6
+              : seatsGroup === "7+"
+                ? seats >= 7
+                : true;
+
+      // Transmission
+      const matchTransmission =
+        transmission === "any"
+          ? true
+          : String(v.transmission || "").toLowerCase() === transmission;
+
+      // Driver option
+      // If backend sometimes has "both", still allow it to match either filter.
+      const vDriver = String(v.driverOption || "").toLowerCase();
+      const matchDriver =
+        driverOption === "any"
+          ? true
+          : driverOption === "self_drive"
+            ? vDriver === "self_drive" || vDriver === "both"
+            : driverOption === "with_driver"
+              ? vDriver === "with_driver" || vDriver === "both"
+              : true;
+
+      // Availability
+      const matchAvailability =
+        availability === "any"
+          ? true
+          : String(v.availabilityStatus || "").toLowerCase() === availability;
+
+      return (
+        matchLocation &&
+        matchType &&
+        matchPrice &&
+        matchSeats &&
+        matchTransmission &&
+        matchDriver &&
+        matchAvailability
+      );
+    });
+  }, [
+    vehicles,
+    location,
+    type,
+    maxPrice,
+    seatsGroup,
+    transmission,
+    driverOption,
+    availability,
+  ]);
+
+  const clearAll = () => {
+    setLocation("");
+    setType("All Types");
+    setMaxPrice(computedMaxPrice || 20000);
+    setSeatsGroup("any");
+    setTransmission("any");
+    setDriverOption("any");
+    setAvailability("any");
+  };
+
+  if (loading) return <FullPageLoading text="Loading vehicles..." />;
+
+  if (pageError) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+        <div className="max-w-xl w-full rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
+          {pageError}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Breadcrumb */}
-      <div className="mx-auto container px-4 pt-6">
-        <div className="text-sm text-slate-500">
-          <span className="hover:text-slate-700 cursor-pointer">Home</span>
-          <span className="mx-2">/</span>
-          <span className="text-slate-700 font-medium">Vehicles</span>
-        </div>
-      </div>
+      {/* PageHeader instead of breadcrumb */}
+      <PageHeader crumbs={[{ label: "Home", to: "/" }]} current="Vehicles" />
 
-      {/* Two-column layout: Filters (left) + Listing (right) */}
       <div className="mx-auto container px-4 py-5">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* LEFT: Filters */}
+          {/* Filters */}
           <aside className="lg:col-span-3">
             <div className="sticky top-6 rounded-2xl border border-slate-200 bg-white p-4">
               <div className="flex items-start justify-between gap-3">
@@ -84,11 +175,13 @@ const VehiclesList = () => {
                     Filters
                   </div>
                   <div className="mt-1 text-xs text-slate-500">
-                    Narrow down your vehicle search
+                    Filter results instantly
                   </div>
                 </div>
+
                 <button
                   type="button"
+                  onClick={clearAll}
                   className="text-sm font-semibold text-[#FF6D3A] hover:underline"
                 >
                   Clear
@@ -99,168 +192,179 @@ const VehiclesList = () => {
                 <Field label="Location">
                   <input
                     type="text"
-                    defaultValue="Kathmandu"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
-                  />
-                </Field>
-
-                <Field label="Pickup Date">
-                  <input
-                    type="date"
-                    defaultValue="2025-12-20"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
-                  />
-                </Field>
-
-                <Field label="Return Date">
-                  <input
-                    type="date"
-                    defaultValue="2025-12-23"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="e.g. Kathmandu"
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
                   />
                 </Field>
 
                 <Field label="Vehicle Type">
-                  <select className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300">
+                  <select
+                    value={type}
+                    onChange={(e) => setType(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
+                  >
                     <option>All Types</option>
-                    <option>SUV</option>
-                    <option>Car</option>
-                    <option>Van</option>
-                    <option>Bike</option>
-                    <option>Electric</option>
+                    <option value="car">car</option>
+                    <option value="suv">suv</option>
+                    <option value="van">van</option>
+                    <option value="bike">bike</option>
                   </select>
                 </Field>
 
-                {/* QUICK FILTERS (new) */}
+                {/* Quick Filters */}
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <div className="text-sm font-semibold text-slate-700">
                     Quick Filters
                   </div>
 
-                  {/* With/Without driver (dropdown) */}
+                  {/* Price slider */}
                   <div className="mt-3">
-                    <div className="mb-1 text-xs font-semibold text-slate-600">
-                      Driver Option
-                    </div>
-                    <select className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-slate-300">
-                      <option>Any</option>
-                      <option>With Driver</option>
-                      <option>Without Driver</option>
-                    </select>
-                  </div>
-
-                  {/* Price range (slider) */}
-                  <div className="mt-4">
                     <div className="flex items-center justify-between">
                       <div className="text-xs font-semibold text-slate-600">
-                        Max Price (per day)
+                        Max price / day
                       </div>
                       <div className="text-xs font-semibold text-[#1E3A5F]">
-                        NPR 10,000
+                        NPR {Number(maxPrice).toLocaleString()}
                       </div>
                     </div>
                     <input
                       type="range"
-                      min="1000"
-                      max="20000"
-                      step="500"
-                      defaultValue="10000"
-                      className="mt-2 w-full  accent-[#1E3A5F]"
+                      min={0}
+                      max={computedMaxPrice}
+                      step={500}
+                      value={maxPrice}
+                      onChange={(e) => setMaxPrice(Number(e.target.value))}
+                      className="mt-2 w-full accent-[#1E3A5F]"
                     />
                     <div className="mt-1 flex justify-between text-[11px] text-slate-500">
-                      <span>NPR 1,000</span>
-                      <span>NPR 20,000</span>
+                      <span>NPR 0</span>
+                      <span>
+                        NPR {Number(computedMaxPrice).toLocaleString()}
+                      </span>
                     </div>
                   </div>
 
-                  {/* Seats (radio) */}
+                  {/* Driver option (NO BOTH OPTION) */}
                   <div className="mt-4">
-                    <div className="mb-2 text-xs font-semibold text-slate-600 ">
+                    <div className="mb-1 text-xs font-semibold text-slate-600">
+                      Driver Option
+                    </div>
+                    <select
+                      value={driverOption}
+                      onChange={(e) => setDriverOption(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-slate-300"
+                    >
+                      <option value="any">Any</option>
+                      <option value="with_driver">With Driver</option>
+                      <option value="self_drive">Self Drive</option>
+                    </select>
+                  </div>
+
+                  {/* Seats */}
+                  <div className="mt-4">
+                    <div className="mb-2 text-xs font-semibold text-slate-600">
                       Seats
                     </div>
                     <div className="grid grid-cols-2 gap-2 accent-[#1E3A5F]">
-                      <RadioPill name="seats" label="Any" defaultChecked />
-                      <RadioPill name="seats" label="2-4 Seats" />
-                      <RadioPill name="seats" label="5 Seats" />
-                      <RadioPill name="seats" label="7+ Seats" />
+                      <RadioPill
+                        name="seats"
+                        label="Any"
+                        checked={seatsGroup === "any"}
+                        onChange={() => setSeatsGroup("any")}
+                      />
+                      <RadioPill
+                        name="seats"
+                        label="2-4 Seats"
+                        checked={seatsGroup === "2-4"}
+                        onChange={() => setSeatsGroup("2-4")}
+                      />
+                      <RadioPill
+                        name="seats"
+                        label="5-6 Seats"
+                        checked={seatsGroup === "5-6"}
+                        onChange={() => setSeatsGroup("5-6")}
+                      />
+                      <RadioPill
+                        name="seats"
+                        label="7+ Seats"
+                        checked={seatsGroup === "7+"}
+                        onChange={() => setSeatsGroup("7+")}
+                      />
                     </div>
                   </div>
 
-                  {/* Transmission (radio) */}
+                  {/* Transmission */}
                   <div className="mt-4">
                     <div className="mb-2 text-xs font-semibold text-slate-600">
                       Transmission
                     </div>
                     <div className="grid grid-cols-2 gap-2 accent-[#1E3A5F]">
                       <RadioPill
-                        name="transmission"
+                        name="trans"
                         label="Any"
-                        defaultChecked
+                        checked={transmission === "any"}
+                        onChange={() => setTransmission("any")}
                       />
-                      <RadioPill name="transmission" label="Manual" />
-                      <RadioPill name="transmission" label="Automatic" />
+                      <RadioPill
+                        name="trans"
+                        label="Manual"
+                        checked={transmission === "manual"}
+                        onChange={() => setTransmission("manual")}
+                      />
+                      <RadioPill
+                        name="trans"
+                        label="Automatic"
+                        checked={transmission === "automatic"}
+                        onChange={() => setTransmission("automatic")}
+                      />
                     </div>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  className="w-full rounded-xl bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800"
-                >
-                  Apply Filters
-                </button>
+                  {/* Availability */}
+                  <div className="mt-4">
+                    <div className="mb-1 text-xs font-semibold text-slate-600">
+                      Availability
+                    </div>
+                    <select
+                      value={availability}
+                      onChange={(e) => setAvailability(e.target.value)}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-slate-300"
+                    >
+                      <option value="any">Any</option>
+                      <option value="available">Available</option>
+                      <option value="unavailable">Unavailable</option>
+                    </select>
+                  </div>
+                </div>
               </div>
             </div>
           </aside>
 
-          {/* RIGHT: Results */}
+          {/* Results */}
           <main className="lg:col-span-9">
-            {/* Results header */}
             <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="flex flex-wrap items-center gap-2">
-                  <div className="text-sm font-semibold text-[#1E3A5F]">
-                    156 vehicles found{" "}
-                    <span className="font-normal text-slate-500">
-                      in Kathmandu • Dec 20 - Dec 23, 2025
-                    </span>
-                  </div>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
-                  Sort by:{" "}
-                  <span className="font-semibold text-[#1E3A5F]">
-                    Recommended
-                  </span>
-                </div>
+              <div className="text-sm font-semibold text-[#1E3A5F]">
+                {filteredVehicles.length} vehicles found
+              </div>
+              <div className="mt-1 text-xs text-slate-500">
+                Filtering happens automatically.
               </div>
             </div>
 
-            {/* Listing grid */}
             <div className="mt-5">
               <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                {vehicles.map((v) => (
-                  <VehicleCard key={v.id} v={v} />
+                {filteredVehicles.map((v) => (
+                  <VehicleCard key={v.id} vehicle={v} />
                 ))}
               </div>
-            </div>
 
-            {/* Pagination */}
-            <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4">
-              <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                <div className="text-sm text-slate-500">
-                  Showing 1-9 of 156 vehicles
+              {filteredVehicles.length === 0 && (
+                <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">
+                  No vehicles found.
                 </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <PageBtn>Prev</PageBtn>
-                  <PageBtn active>1</PageBtn>
-                  <PageBtn>2</PageBtn>
-                  <PageBtn>3</PageBtn>
-                  <PageBtn>4</PageBtn>
-                  <PageBtn>Next</PageBtn>
-                </div>
-              </div>
+              )}
             </div>
           </main>
         </div>
@@ -278,81 +382,18 @@ function Field({ label, children, className = "" }) {
   );
 }
 
-function RadioPill({ name, label, defaultChecked }) {
+function RadioPill({ name, label, checked, onChange }) {
   return (
     <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 cursor-pointer">
       <input
         type="radio"
         name={name}
-        defaultChecked={defaultChecked}
+        checked={checked}
+        onChange={onChange}
         className="h-4 w-4"
       />
       <span className="text-sm font-medium">{label}</span>
     </label>
-  );
-}
-
-function VehicleCard({ v }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-lg transition">
-      <div className="h-44 w-full bg-slate-100 border-b border-slate-200 grid place-items-center text-sm text-slate-400">
-        Image
-      </div>
-
-      <div className="p-4 flex flex-col justify-between h-65">
-        <div>
-          <h3 className="text-base font-semibold text-[#1E3A5F]">{v.name}</h3>
-          <p className="mt-1 text-xs text-slate-500">{v.subtitle}</p>
-
-          <div className="mt-2 text-sm font-semibold text-[#1E3A5F]">
-            {v.rating}
-            <span className="ml-1 text-xs text-slate-500">
-              ({v.reviews} reviews)
-            </span>
-          </div>
-
-          <div className="mt-3 flex flex-wrap gap-2">
-            {v.badges.map((b) => (
-              <span
-                key={b}
-                className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium text-slate-700"
-              >
-                {b}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-4">
-          <div className="text-lg font-semibold text-[#1E3A5F]">
-            {v.price}
-            <span className="text-xs font-medium text-slate-500"> /day</span>
-          </div>
-
-          <button
-            type="button"
-            className="mt-3 w-full rounded-xl bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
-          >
-            View Details
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PageBtn({ children, active }) {
-  return (
-    <button
-      type="button"
-      className={`h-10 w-10 rounded-lg border text-sm font-semibold ${
-        active
-          ? "border-[#1E3A5F] bg-[#1E3A5F] text-white"
-          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-      }`}
-    >
-      {children}
-    </button>
   );
 }
 
