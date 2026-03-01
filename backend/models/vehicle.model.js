@@ -40,8 +40,8 @@ module.exports = (sequelize, DataTypes) => {
     // Images
     imageUrl: { type: DataTypes.STRING, allowNull: true },
     imageUrls: {
-      type: DataTypes.JSON,
-      allowNull: true,
+      type: DataTypes.JSONB,
+      allowNull: false,
       defaultValue: [],
     },
 
