@@ -1,3 +1,4 @@
+// VehicleDetails.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/common/PageHeader";
 import { useNavigate, useParams } from "react-router-dom";
@@ -40,7 +41,6 @@ const VehicleDetails = () => {
         setPageError("");
 
         const res = await axios.get(`${API_BASE}/vehicles/${id}`);
-        console.log("VEHICLE:", res.data.vehicle);
         setVehicle(res.data.vehicle);
         setActiveImageIndex(0);
       } catch (err) {
@@ -53,7 +53,7 @@ const VehicleDetails = () => {
     fetchVehicle();
   }, [id]);
 
-  // ✅ Respect backend driverOption: self_drive | with_driver | both
+  // Respect backend driverOption: self_drive | with_driver | both
   const hasSelfDrive = useMemo(() => {
     const opt = String(vehicle?.driverOption || "").toLowerCase();
     return opt === "self_drive" || opt === "both";
@@ -72,7 +72,6 @@ const VehicleDetails = () => {
     if (opt === "self_drive") setDriverOption("self_drive");
     if (opt === "with_driver") setDriverOption("with_driver");
 
-    // if both: keep current selection, but if somehow invalid, default to self_drive
     if (
       opt === "both" &&
       driverOption !== "self_drive" &&
@@ -80,6 +79,7 @@ const VehicleDetails = () => {
     ) {
       setDriverOption("self_drive");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle]);
 
   const images = useMemo(() => {
@@ -233,9 +233,9 @@ const VehicleDetails = () => {
         }
       />
 
-      <div className="min-h-screen bg-slate-50">
-        <div className="mx-auto container py-6">
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="min-h-screen bg-slate-50 pb-10 overflow-visible">
+        <div className="mx-auto container py-6 overflow-visible">
+          <div className="grid grid-cols-1 gap-25 lg:grid-cols-12 overflow-visible">
             {/* Left content */}
             <div className="lg:col-span-8 space-y-6">
               {/* Gallery */}
@@ -402,151 +402,154 @@ const VehicleDetails = () => {
             </div>
 
             {/* Right booking card */}
-            <div className="lg:col-span-4">
-              <div className="sticky top-6 rounded-2xl border border-slate-200 bg-white p-5">
-                <div className="flex items-end justify-between">
-                  <div className="text-sm font-semibold text-[#1E3A5F]">
-                    NPR {dailyRate.toLocaleString()}
-                  </div>
-                  <div className="text-xs text-slate-500">/day</div>
-                </div>
-
-                <div className="mt-5 space-y-3">
-                  <Field label="Pickup Date">
-                    <input
-                      type="date"
-                      value={startDate}
-                      min={new Date().toISOString().slice(0, 10)}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
-                    />
-                  </Field>
-
-                  <Field label="Return Date">
-                    <input
-                      type="date"
-                      value={endDate}
-                      min={startDate || new Date().toISOString().slice(0, 10)}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
-                    />
-                  </Field>
-
-                  <Field label="Rental Type">
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        disabled={!hasWithDriver}
-                        onClick={() => setDriverOption("with_driver")}
-                        className={
-                          !hasWithDriver
-                            ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
-                            : driverOption === "with_driver"
-                              ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
-                              : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                        }
-                      >
-                        With Driver
-                      </button>
-
-                      <button
-                        type="button"
-                        disabled={!hasSelfDrive}
-                        onClick={() => setDriverOption("self_drive")}
-                        className={
-                          !hasSelfDrive
-                            ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
-                            : driverOption === "self_drive"
-                              ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
-                              : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                        }
-                      >
-                        Self Drive
-                      </button>
-                    </div>
-
-                    {/* small hint */}
-                    {String(vehicle.driverOption || "").toLowerCase() !==
-                      "both" && (
-                      <p className="mt-2 text-[11px] text-slate-500">
-                        This vehicle is available only for{" "}
-                        {String(vehicle.driverOption).replace("_", " ")}.
-                      </p>
-                    )}
-                  </Field>
-
-                  <Field label="Pickup Location">
-                    <div className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                      {vehicle.city}, {vehicle.pickupAddress}
-                    </div>
-                  </Field>
-                </div>
-
-                <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-slate-600">Daily Rate</span>
-                    <span className="font-semibold text-[#1E3A5F]">
+            <div className="lg:col-span-4 overflow-visible">
+              <div className="sticky top-18">
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <div className="flex items-end justify-between">
+                    <div className="text-sm font-semibold text-[#1E3A5F]">
                       NPR {dailyRate.toLocaleString()}
-                    </span>
+                    </div>
+                    <div className="text-xs text-slate-500">/day</div>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-slate-600">Days</span>
-                    <span className="font-semibold text-[#1E3A5F]">
-                      {daysInclusive || 0}
-                    </span>
+                  <div className="mt-5 space-y-3">
+                    <Field label="Pickup Date">
+                      <input
+                        type="date"
+                        value={startDate}
+                        min={new Date().toISOString().slice(0, 10)}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                      />
+                    </Field>
+
+                    <Field label="Return Date">
+                      <input
+                        type="date"
+                        value={endDate}
+                        min={startDate || new Date().toISOString().slice(0, 10)}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                      />
+                    </Field>
+
+                    {/* Rental Type respects vehicle.driverOption */}
+                    <Field label="Rental Type">
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          disabled={!hasWithDriver}
+                          onClick={() => setDriverOption("with_driver")}
+                          className={
+                            !hasWithDriver
+                              ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                              : driverOption === "with_driver"
+                                ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                                : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                          }
+                        >
+                          With Driver
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={!hasSelfDrive}
+                          onClick={() => setDriverOption("self_drive")}
+                          className={
+                            !hasSelfDrive
+                              ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                              : driverOption === "self_drive"
+                                ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                                : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                          }
+                        >
+                          Self Drive
+                        </button>
+                      </div>
+
+                      {String(vehicle.driverOption || "").toLowerCase() !==
+                        "both" && (
+                        <p className="mt-2 text-[11px] text-slate-500">
+                          This vehicle is available only for{" "}
+                          {String(vehicle.driverOption).replace("_", " ")}.
+                        </p>
+                      )}
+                    </Field>
+
+                    <Field label="Pickup Location">
+                      <div className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                        {vehicle.city}, {vehicle.pickupAddress}
+                      </div>
+                    </Field>
                   </div>
 
-                  {driverOption === "with_driver" && driverFeePerDay > 0 && (
-                    <div className="mt-2 flex items-center justify-between">
-                      <span className="text-slate-600">Driver Fee</span>
+                  {/* Summary */}
+                  <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-slate-600">Daily Rate</span>
                       <span className="font-semibold text-[#1E3A5F]">
-                        NPR{" "}
-                        {(
-                          driverFeePerDay * (daysInclusive || 0)
-                        ).toLocaleString()}
+                        NPR {dailyRate.toLocaleString()}
                       </span>
+                    </div>
+
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-slate-600">Days</span>
+                      <span className="font-semibold text-[#1E3A5F]">
+                        {daysInclusive || 0}
+                      </span>
+                    </div>
+
+                    {driverOption === "with_driver" && driverFeePerDay > 0 && (
+                      <div className="mt-2 flex items-center justify-between">
+                        <span className="text-slate-600">Driver Fee</span>
+                        <span className="font-semibold text-[#1E3A5F]">
+                          NPR{" "}
+                          {(
+                            driverFeePerDay * (daysInclusive || 0)
+                          ).toLocaleString()}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="mt-3 border-t border-slate-200 pt-3 flex items-center justify-between">
+                      <span className="font-semibold text-[#1E3A5F]">
+                        Grand Total
+                      </span>
+                      <span className="font-semibold text-[#FF6D3A]">
+                        NPR {tripSubtotal.toLocaleString()}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Messages */}
+                  {(bookingError || bookingSuccess) && (
+                    <div
+                      className={[
+                        "mt-4 rounded-xl border px-3 py-2 text-sm",
+                        bookingError
+                          ? "border-rose-200 bg-rose-50 text-rose-700"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-700",
+                      ].join(" ")}
+                    >
+                      {bookingError || bookingSuccess}
                     </div>
                   )}
 
-                  <div className="mt-3 border-t border-slate-200 pt-3 flex items-center justify-between">
-                    <span className="font-semibold text-[#1E3A5F]">
-                      Trip Total
-                    </span>
-                    <span className="font-semibold text-[#FF6D3A]">
-                      NPR {tripSubtotal.toLocaleString()}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Messages */}
-                {(bookingError || bookingSuccess) && (
-                  <div
-                    className={[
-                      "mt-4 rounded-xl border px-3 py-2 text-sm",
-                      bookingError
-                        ? "border-rose-200 bg-rose-50 text-rose-700"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700",
-                    ].join(" ")}
+                  <button
+                    type="button"
+                    disabled={!canBook || bookingLoading}
+                    onClick={handleBook}
+                    className="mt-5 w-full rounded-xl bg-[#FF6D3A]/85 px-4 py-3 text-sm font-semibold text-white hover:bg-[#FF6D3A] disabled:opacity-60"
                   >
-                    {bookingError || bookingSuccess}
-                  </div>
-                )}
+                    {bookingLoading ? "Booking..." : "Book Now"}
+                  </button>
 
-                <button
-                  type="button"
-                  disabled={!canBook || bookingLoading}
-                  onClick={handleBook}
-                  className="mt-5 w-full rounded-xl bg-[#FF6D3A]/85 px-4 py-3 text-sm font-semibold text-white hover:bg-[#FF6D3A] disabled:opacity-60"
-                >
-                  {bookingLoading ? "Booking..." : "Book Now"}
-                </button>
-
-                {vehicle.availabilityStatus === "unavailable" && (
-                  <p className="mt-2 text-xs text-slate-500">
-                    Owner marked this vehicle as unavailable.
-                  </p>
-                )}
+                  {vehicle.availabilityStatus === "unavailable" && (
+                    <p className="mt-2 text-xs text-slate-500">
+                      Owner marked this vehicle as unavailable.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>

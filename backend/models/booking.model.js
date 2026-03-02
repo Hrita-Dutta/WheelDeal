@@ -21,15 +21,10 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: 0,
       },
-      securityDepositAtBooking: {
-        type: DataTypes.FLOAT,
-        allowNull: false,
-        defaultValue: 0,
-      },
 
       subtotal: { type: DataTypes.FLOAT, allowNull: false }, // dailyRate * days
       driverFeeTotal: { type: DataTypes.FLOAT, allowNull: false }, // driverFeePerDay * days (if with_driver)
-      grandTotal: { type: DataTypes.FLOAT, allowNull: false }, // subtotal + driverFeeTotal + deposit
+      grandTotal: { type: DataTypes.FLOAT, allowNull: false }, // subtotal + driverFeeTotal
 
       // Optional driver selection
       driverOption: {

@@ -85,15 +85,10 @@ exports.updateVehicle = async (req, res, next) => {
       fuelType,
       transmission,
       mileageKm,
-
       dailyRate,
       weeklyRate,
       driverOption,
-
-      // NEW
       driverFeePerDay,
-      securityDeposit,
-
       city,
       pickupAddress,
       description,
@@ -136,15 +131,10 @@ exports.updateVehicle = async (req, res, next) => {
       fuelType,
       transmission,
       mileageKm,
-
       dailyRate,
       weeklyRate,
       driverOption,
-
-      // NEW
       driverFeePerDay,
-      securityDeposit,
-
       city,
       pickupAddress,
       description,

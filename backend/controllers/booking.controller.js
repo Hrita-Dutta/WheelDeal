@@ -4,8 +4,11 @@ const { Op } = require("sequelize");
 const daysInclusive = (startDate, endDate) => {
   const s = new Date(startDate);
   const e = new Date(endDate);
+
+  if (Number.isNaN(s.getTime()) || Number.isNaN(e.getTime())) return 0;
+
   const diff = (e - s) / (1000 * 60 * 60 * 24);
-  return Math.floor(diff) + 1; // inclusive
+  return Math.floor(diff) + 1;
 };
 
 exports.createBooking = async (req, res, next) => {
@@ -46,7 +49,6 @@ exports.createBooking = async (req, res, next) => {
         .json({ message: "Vehicle is currently unavailable" });
     }
 
-    // Overlap check (blocks double booking for pending/accepted)
     const overlap = await db.Booking.findOne({
       where: {
         vehicleId,
@@ -68,17 +70,20 @@ exports.createBooking = async (req, res, next) => {
         .json({ message: "Vehicle is already booked for these dates" });
     }
 
-    // ✅ Price computation (backend = source of truth)
     const days = daysInclusive(startDate, endDate);
+    if (days <= 0) {
+      return res.status(400).json({ message: "Invalid booking dates" });
+    }
 
     const dailyRate = Number(vehicle.dailyRate || 0);
     const driverFeePerDay = Number(vehicle.driverFeePerDay || 0);
-    const deposit = Number(vehicle.securityDeposit || 0);
 
     const subtotal = dailyRate * days;
+
     const driverFeeTotal =
       safeDriverOption === "with_driver" ? driverFeePerDay * days : 0;
-    const grandTotal = subtotal + driverFeeTotal + deposit;
+
+    const grandTotal = subtotal + driverFeeTotal;
 
     const booking = await db.Booking.create({
       userId: req.userId,
@@ -86,14 +91,11 @@ exports.createBooking = async (req, res, next) => {
       startDate,
       endDate,
       driverOption: safeDriverOption,
-      days,
       dailyRateAtBooking: dailyRate,
       driverFeePerDayAtBooking: driverFeePerDay,
-      securityDepositAtBooking: deposit,
       subtotal,
       driverFeeTotal,
       grandTotal,
-
       status: "pending",
     });
 
@@ -116,7 +118,7 @@ exports.getMyBookings = async (req, res, next) => {
       include: [
         {
           model: db.Vehicle,
-          as: "vehicle", // matches association alias
+          as: "vehicle",
         },
       ],
       order: [["createdAt", "DESC"]],

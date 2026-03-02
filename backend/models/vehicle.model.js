@@ -51,11 +51,6 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: true,
       defaultValue: 0,
     },
-    securityDeposit: {
-      type: DataTypes.FLOAT,
-      allowNull: true,
-      defaultValue: 0,
-    },
 
     availabilityStatus: {
       type: DataTypes.ENUM("available", "unavailable"),
