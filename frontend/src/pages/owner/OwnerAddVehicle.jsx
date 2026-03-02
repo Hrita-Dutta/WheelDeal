@@ -1,3 +1,4 @@
+// AddVehicle.jsx
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Camera, UploadCloud, X, ArrowLeft, AlertCircle } from "lucide-react";
@@ -51,16 +52,13 @@ const validationSchema = yup.object({
   pickupAddress: yup.string().trim().required("Pickup address is required"),
   description: yup.string().trim().max(1000, "Description too long"),
   availabilityStatus: yup.string().oneOf(["available", "unavailable"]),
+
+  // NEW field (kept)
   driverFeePerDay: yup
     .number()
     .transform((v, o) => (o === "" || o == null ? undefined : v))
     .typeError("Driver fee must be a number")
     .min(0, "Driver fee cannot be negative"),
-  securityDeposit: yup
-    .number()
-    .transform((v, o) => (o === "" || o == null ? undefined : v))
-    .typeError("Security deposit must be a number")
-    .min(0, "Deposit cannot be negative"),
 });
 
 const initialValues = {
@@ -82,14 +80,17 @@ const initialValues = {
   pickupAddress: "",
   description: "",
   availabilityStatus: "available",
-
-  // NEW fields
   driverFeePerDay: "",
-  securityDeposit: "",
 };
 
 const MAX_IMAGES = 5;
 const MAX_MB = 5;
+
+const toNumberOrZero = (v) => {
+  if (v === "" || v === null || v === undefined) return 0;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
 
 const AddVehicle = () => {
   const nav = useNavigate();
@@ -154,8 +155,9 @@ const AddVehicle = () => {
           pickupAddress: v.pickupAddress || "",
           description: v.description || "",
           availabilityStatus: v.availabilityStatus || "available",
+
+          // kept
           driverFeePerDay: v.driverFeePerDay ?? "",
-          securityDeposit: v.securityDeposit ?? "",
         });
 
         // existing images in edit
@@ -264,12 +266,9 @@ const AddVehicle = () => {
     ...values,
     seats: values.seats === "" ? null : Number(values.seats),
     mileageKm: values.mileageKm === "" ? null : Number(values.mileageKm),
-    dailyRate: Number(values.dailyRate),
+    dailyRate: toNumberOrZero(values.dailyRate),
     weeklyRate: values.weeklyRate === "" ? null : Number(values.weeklyRate),
-    driverFeePerDay:
-      values.driverFeePerDay === "" ? 0 : Number(values.driverFeePerDay),
-    securityDeposit:
-      values.securityDeposit === "" ? 0 : Number(values.securityDeposit),
+    driverFeePerDay: toNumberOrZero(values.driverFeePerDay),
   });
 
   if (loading) {
@@ -354,6 +353,9 @@ const AddVehicle = () => {
                 imageUrl: cleanedImageUrls[0] || null,
                 imageUrls: cleanedImageUrls,
               };
+
+              // optional debug
+              console.log("SENDING PAYLOAD:", payload);
 
               if (!isEdit) {
                 await axios.post(`${API_BASE}/owner/vehicles`, payload, {
@@ -444,12 +446,12 @@ const AddVehicle = () => {
 
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                       {imagePreviews.map((img, idx) => (
-                        <div key={idx} className="relative ">
+                        <div key={idx} className="relative">
                           <input
                             ref={(el) => (fileRefs.current[idx] = el)}
                             type="file"
                             accept="image/*"
-                            className="hidden "
+                            className="hidden"
                             onChange={handlePickImage(idx)}
                           />
 
@@ -766,7 +768,7 @@ const AddVehicle = () => {
                         />
                       </Field>
 
-                      {/* NEW: Driver Fee Per Day */}
+                      {/* Driver Fee Per Day (kept) */}
                       <Field
                         label="Driver Fee / Day (Rs)"
                         error={
@@ -780,36 +782,12 @@ const AddVehicle = () => {
                           inputMode="decimal"
                           min={0}
                           name="driverFeePerDay"
-                          value={values.driverFeePerDay}
+                          value={values.driverFeePerDay ?? ""}
                           onChange={handleChange}
                           onBlur={handleBlur}
                           placeholder="e.g. 1500"
                           className={inputClass(
                             touched.driverFeePerDay && errors.driverFeePerDay,
-                          )}
-                        />
-                      </Field>
-
-                      {/* NEW: Security Deposit */}
-                      <Field
-                        label="Security Deposit (Rs)"
-                        error={
-                          touched.securityDeposit && errors.securityDeposit
-                            ? errors.securityDeposit
-                            : ""
-                        }
-                      >
-                        <input
-                          type="number"
-                          inputMode="decimal"
-                          min={0}
-                          name="securityDeposit"
-                          value={values.securityDeposit}
-                          onChange={handleChange}
-                          onBlur={handleBlur}
-                          placeholder="e.g. 10000"
-                          className={inputClass(
-                            touched.securityDeposit && errors.securityDeposit,
                           )}
                         />
                       </Field>

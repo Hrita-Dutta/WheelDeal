@@ -39,12 +39,9 @@ const VehicleDetails = () => {
         setLoading(true);
         setPageError("");
 
-        // change this URL if your public endpoint differs
         const res = await axios.get(`${API_BASE}/vehicles/${id}`);
-
+        console.log("VEHICLE:", res.data.vehicle);
         setVehicle(res.data.vehicle);
-        console.log(res);
-
         setActiveImageIndex(0);
       } catch (err) {
         setPageError(err.response?.data?.message || err.message);
@@ -55,6 +52,35 @@ const VehicleDetails = () => {
 
     fetchVehicle();
   }, [id]);
+
+  // ✅ Respect backend driverOption: self_drive | with_driver | both
+  const hasSelfDrive = useMemo(() => {
+    const opt = String(vehicle?.driverOption || "").toLowerCase();
+    return opt === "self_drive" || opt === "both";
+  }, [vehicle]);
+
+  const hasWithDriver = useMemo(() => {
+    const opt = String(vehicle?.driverOption || "").toLowerCase();
+    return opt === "with_driver" || opt === "both";
+  }, [vehicle]);
+
+  useEffect(() => {
+    if (!vehicle) return;
+
+    const opt = String(vehicle.driverOption || "").toLowerCase();
+
+    if (opt === "self_drive") setDriverOption("self_drive");
+    if (opt === "with_driver") setDriverOption("with_driver");
+
+    // if both: keep current selection, but if somehow invalid, default to self_drive
+    if (
+      opt === "both" &&
+      driverOption !== "self_drive" &&
+      driverOption !== "with_driver"
+    ) {
+      setDriverOption("self_drive");
+    }
+  }, [vehicle]);
 
   const images = useMemo(() => {
     if (!vehicle) return [];
@@ -70,7 +96,6 @@ const VehicleDetails = () => {
 
   const dailyRate = vehicle?.dailyRate ? Number(vehicle.dailyRate) : 0;
   const driverFeePerDay = Number(vehicle?.driverFeePerDay || 0);
-  const securityDeposit = Number(vehicle?.securityDeposit || 0);
 
   const daysInclusive = useMemo(() => {
     if (!startDate || !endDate) return 0;
@@ -82,30 +107,28 @@ const VehicleDetails = () => {
     return Math.floor(diff) + 1;
   }, [startDate, endDate]);
 
-  const totalAmount = useMemo(() => {
+  const tripSubtotal = useMemo(() => {
     if (!daysInclusive) return 0;
 
     const base = dailyRate * daysInclusive;
     const driverFee =
       driverOption === "with_driver" ? driverFeePerDay * daysInclusive : 0;
 
-    // deposit is one-time
-    return base + driverFee + securityDeposit;
-  }, [
-    dailyRate,
-    daysInclusive,
-    driverOption,
-    driverFeePerDay,
-    securityDeposit,
-  ]);
+    return base + driverFee;
+  }, [dailyRate, daysInclusive, driverOption, driverFeePerDay]);
 
   const canBook = useMemo(() => {
     if (!vehicle) return false;
     if (vehicle.availabilityStatus === "unavailable") return false;
     if (!startDate || !endDate) return false;
     if (daysInclusive <= 0) return false;
+
+    const opt = String(vehicle.driverOption || "").toLowerCase();
+    if (opt === "self_drive" && driverOption !== "self_drive") return false;
+    if (opt === "with_driver" && driverOption !== "with_driver") return false;
+
     return true;
-  }, [vehicle, startDate, endDate, daysInclusive]);
+  }, [vehicle, startDate, endDate, daysInclusive, driverOption]);
 
   const handleBook = async () => {
     setBookingError("");
@@ -139,6 +162,16 @@ const VehicleDetails = () => {
       return;
     }
 
+    const opt = String(vehicle.driverOption || "").toLowerCase();
+    if (opt === "self_drive" && driverOption !== "self_drive") {
+      setBookingError("This vehicle is available only for self drive.");
+      return;
+    }
+    if (opt === "with_driver" && driverOption !== "with_driver") {
+      setBookingError("This vehicle is available only with driver.");
+      return;
+    }
+
     try {
       setBookingLoading(true);
 
@@ -148,7 +181,7 @@ const VehicleDetails = () => {
           vehicleId: vehicle.id,
           startDate,
           endDate,
-          driverOption, // optional (only if your backend accepts it)
+          driverOption,
         },
         {
           headers: { Authorization: `Bearer ${token}` },
@@ -156,8 +189,6 @@ const VehicleDetails = () => {
       );
 
       setBookingSuccess("Booking placed! Waiting for owner approval.");
-      // optionally redirect:
-      // nav("/bookings");
     } catch (err) {
       setBookingError(err.response?.data?.message || err.message);
     } finally {
@@ -165,13 +196,7 @@ const VehicleDetails = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <>
-        <FullPageLoading />
-      </>
-    );
-  }
+  if (loading) return <FullPageLoading />;
 
   if (pageError) {
     return (
@@ -411,27 +436,43 @@ const VehicleDetails = () => {
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
+                        disabled={!hasWithDriver}
                         onClick={() => setDriverOption("with_driver")}
                         className={
-                          driverOption === "with_driver"
-                            ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
-                            : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                          !hasWithDriver
+                            ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                            : driverOption === "with_driver"
+                              ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                              : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                         }
                       >
                         With Driver
                       </button>
+
                       <button
                         type="button"
+                        disabled={!hasSelfDrive}
                         onClick={() => setDriverOption("self_drive")}
                         className={
-                          driverOption === "self_drive"
-                            ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
-                            : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                          !hasSelfDrive
+                            ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                            : driverOption === "self_drive"
+                              ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                              : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                         }
                       >
                         Self Drive
                       </button>
                     </div>
+
+                    {/* small hint */}
+                    {String(vehicle.driverOption || "").toLowerCase() !==
+                      "both" && (
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        This vehicle is available only for{" "}
+                        {String(vehicle.driverOption).replace("_", " ")}.
+                      </p>
+                    )}
                   </Field>
 
                   <Field label="Pickup Location">
@@ -441,27 +482,6 @@ const VehicleDetails = () => {
                   </Field>
                 </div>
 
-                {/* Summary */}
-                {driverOption === "with_driver" && driverFeePerDay > 0 && (
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-slate-600">Driver Fee</span>
-                    <span className="font-semibold text-[#1E3A5F]">
-                      NPR{" "}
-                      {(
-                        driverFeePerDay * (daysInclusive || 0)
-                      ).toLocaleString()}
-                    </span>
-                  </div>
-                )}
-
-                {securityDeposit > 0 && (
-                  <div className="mt-2 flex items-center justify-between">
-                    <span className="text-slate-600">Security Deposit</span>
-                    <span className="font-semibold text-[#1E3A5F]">
-                      NPR {securityDeposit.toLocaleString()}
-                    </span>
-                  </div>
-                )}
                 <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600">Daily Rate</span>
@@ -469,6 +489,7 @@ const VehicleDetails = () => {
                       NPR {dailyRate.toLocaleString()}
                     </span>
                   </div>
+
                   <div className="mt-2 flex items-center justify-between">
                     <span className="text-slate-600">Days</span>
                     <span className="font-semibold text-[#1E3A5F]">
@@ -476,12 +497,24 @@ const VehicleDetails = () => {
                     </span>
                   </div>
 
+                  {driverOption === "with_driver" && driverFeePerDay > 0 && (
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-slate-600">Driver Fee</span>
+                      <span className="font-semibold text-[#1E3A5F]">
+                        NPR{" "}
+                        {(
+                          driverFeePerDay * (daysInclusive || 0)
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                  )}
+
                   <div className="mt-3 border-t border-slate-200 pt-3 flex items-center justify-between">
                     <span className="font-semibold text-[#1E3A5F]">
-                      Total Amount
+                      Trip Total
                     </span>
                     <span className="font-semibold text-[#FF6D3A]">
-                      NPR {totalAmount.toLocaleString()}
+                      NPR {tripSubtotal.toLocaleString()}
                     </span>
                   </div>
                 </div>

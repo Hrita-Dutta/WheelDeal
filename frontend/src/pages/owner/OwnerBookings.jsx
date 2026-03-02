@@ -188,7 +188,7 @@ const OwnerBookings = () => {
             </div>
           </div>
 
-          <table className="w-full min-w-[980px]">
+          <table className="w-full min-w-245">
             <thead>
               <tr className="border-b text-left text-xs font-semibold text-slate-500">
                 <th className="pb-3">ID</th>
