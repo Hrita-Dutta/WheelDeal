@@ -30,6 +30,12 @@ const VehicleDetails = () => {
   const [bookingSuccess, setBookingSuccess] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
 
+  // availability check (backend filter logic)
+  const [availabilityCheckLoading, setAvailabilityCheckLoading] =
+    useState(false);
+  const [dateAvailability, setDateAvailability] = useState(null); // null | true | false
+  const [availabilityReason, setAvailabilityReason] = useState("");
+
   // gallery
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
@@ -52,6 +58,44 @@ const VehicleDetails = () => {
 
     fetchVehicle();
   }, [id]);
+
+  useEffect(() => {
+    const checkAvailability = async () => {
+      // reset if not enough input
+      if (!startDate || !endDate) {
+        setDateAvailability(null);
+        setAvailabilityReason("");
+        return;
+      }
+
+      // basic frontend validation first
+      if (new Date(endDate) < new Date(startDate)) {
+        setDateAvailability(false);
+        setAvailabilityReason("invalid_dates");
+        return;
+      }
+
+      try {
+        setAvailabilityCheckLoading(true);
+        setAvailabilityReason("");
+        setDateAvailability(null);
+
+        const res = await axios.get(`${API_BASE}/vehicles/${id}/availability`, {
+          params: { startDate, endDate },
+        });
+
+        setDateAvailability(Boolean(res.data.available));
+        setAvailabilityReason(res.data.reason || "");
+      } catch (err) {
+        setDateAvailability(null);
+        setAvailabilityReason("");
+      } finally {
+        setAvailabilityCheckLoading(false);
+      }
+    };
+
+    checkAvailability();
+  }, [id, startDate, endDate]);
 
   // Respect backend driverOption: self_drive | with_driver | both
   const hasSelfDrive = useMemo(() => {
@@ -79,7 +123,6 @@ const VehicleDetails = () => {
     ) {
       setDriverOption("self_drive");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle]);
 
   const images = useMemo(() => {
@@ -123,12 +166,22 @@ const VehicleDetails = () => {
     if (!startDate || !endDate) return false;
     if (daysInclusive <= 0) return false;
 
+    // block booking if backend says not available for these dates
+    if (dateAvailability === false) return false;
+
     const opt = String(vehicle.driverOption || "").toLowerCase();
     if (opt === "self_drive" && driverOption !== "self_drive") return false;
     if (opt === "with_driver" && driverOption !== "with_driver") return false;
 
     return true;
-  }, [vehicle, startDate, endDate, daysInclusive, driverOption]);
+  }, [
+    vehicle,
+    startDate,
+    endDate,
+    daysInclusive,
+    driverOption,
+    dateAvailability,
+  ]);
 
   const handleBook = async () => {
     setBookingError("");
@@ -159,6 +212,13 @@ const VehicleDetails = () => {
 
     if (daysInclusive <= 0) {
       setBookingError("Return date must be after pickup date.");
+      return;
+    }
+
+    // final guard (backend-filter logic result)
+
+    if (dateAvailability === false) {
+      setBookingError("This vehicle is not available for the selected dates.");
       return;
     }
 
@@ -233,9 +293,9 @@ const VehicleDetails = () => {
         }
       />
 
-      <div className="min-h-screen bg-slate-50 pb-10 overflow-visible">
-        <div className="mx-auto container py-6 overflow-visible">
-          <div className="grid grid-cols-1 gap-25 lg:grid-cols-12 overflow-visible">
+      <div className="min-h-screen bg-slate-50 pb-10">
+        <div className="mx-auto container py-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Left content */}
             <div className="lg:col-span-8 space-y-6">
               {/* Gallery */}
@@ -401,155 +461,178 @@ const VehicleDetails = () => {
               </div>
             </div>
 
-            {/* Right booking card */}
-            <div className="lg:col-span-4 overflow-visible">
-              <div className="sticky top-18">
-                <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="flex items-end justify-between">
-                    <div className="text-sm font-semibold text-[#1E3A5F]">
-                      NPR {dailyRate.toLocaleString()}
-                    </div>
-                    <div className="text-xs text-slate-500">/day</div>
+            {/* Right booking card (sticky + availability filter) */}
+            <div className="lg:col-span-4 lg:self-start">
+              {/* FIX top-18 -> top-24 */}
+              <div className="sticky top-24 z-10 rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-end justify-between">
+                  <div className="text-sm font-semibold text-[#1E3A5F]">
+                    NPR {dailyRate.toLocaleString()}
                   </div>
+                  <div className="text-xs text-slate-500">/day</div>
+                </div>
 
-                  <div className="mt-5 space-y-3">
-                    <Field label="Pickup Date">
-                      <input
-                        type="date"
-                        value={startDate}
-                        min={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => setStartDate(e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
-                      />
-                    </Field>
+                <div className="mt-5 space-y-3">
+                  <Field label="Pickup Date">
+                    <input
+                      type="date"
+                      value={startDate}
+                      min={new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setStartDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                    />
+                  </Field>
 
-                    <Field label="Return Date">
-                      <input
-                        type="date"
-                        value={endDate}
-                        min={startDate || new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
-                      />
-                    </Field>
+                  <Field label="Return Date">
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate || new Date().toISOString().slice(0, 10)}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                    />
+                  </Field>
 
-                    {/* Rental Type respects vehicle.driverOption */}
-                    <Field label="Rental Type">
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          disabled={!hasWithDriver}
-                          onClick={() => setDriverOption("with_driver")}
-                          className={
-                            !hasWithDriver
-                              ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
-                              : driverOption === "with_driver"
-                                ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
-                                : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                          }
-                        >
-                          With Driver
-                        </button>
-
-                        <button
-                          type="button"
-                          disabled={!hasSelfDrive}
-                          onClick={() => setDriverOption("self_drive")}
-                          className={
-                            !hasSelfDrive
-                              ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
-                              : driverOption === "self_drive"
-                                ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
-                                : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                          }
-                        >
-                          Self Drive
-                        </button>
-                      </div>
-
-                      {String(vehicle.driverOption || "").toLowerCase() !==
-                        "both" && (
-                        <p className="mt-2 text-[11px] text-slate-500">
-                          This vehicle is available only for{" "}
-                          {String(vehicle.driverOption).replace("_", " ")}.
-                        </p>
-                      )}
-                    </Field>
-
-                    <Field label="Pickup Location">
-                      <div className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                        {vehicle.city}, {vehicle.pickupAddress}
-                      </div>
-                    </Field>
-                  </div>
-
-                  {/* Summary */}
-                  <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-600">Daily Rate</span>
-                      <span className="font-semibold text-[#1E3A5F]">
-                        NPR {dailyRate.toLocaleString()}
-                      </span>
-                    </div>
-
-                    <div className="mt-2 flex items-center justify-between">
-                      <span className="text-slate-600">Days</span>
-                      <span className="font-semibold text-[#1E3A5F]">
-                        {daysInclusive || 0}
-                      </span>
-                    </div>
-
-                    {driverOption === "with_driver" && driverFeePerDay > 0 && (
-                      <div className="mt-2 flex items-center justify-between">
-                        <span className="text-slate-600">Driver Fee</span>
-                        <span className="font-semibold text-[#1E3A5F]">
-                          NPR{" "}
-                          {(
-                            driverFeePerDay * (daysInclusive || 0)
-                          ).toLocaleString()}
-                        </span>
-                      </div>
-                    )}
-
-                    <div className="mt-3 border-t border-slate-200 pt-3 flex items-center justify-between">
-                      <span className="font-semibold text-[#1E3A5F]">
-                        Grand Total
-                      </span>
-                      <span className="font-semibold text-[#FF6D3A]">
-                        NPR {tripSubtotal.toLocaleString()}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Messages */}
-                  {(bookingError || bookingSuccess) && (
+                  {/* Availability message based on backend filter */}
+                  {(availabilityCheckLoading || dateAvailability !== null) && (
                     <div
                       className={[
-                        "mt-4 rounded-xl border px-3 py-2 text-sm",
-                        bookingError
-                          ? "border-rose-200 bg-rose-50 text-rose-700"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-700",
+                        "rounded-lg border px-3 py-2 text-xs",
+                        availabilityCheckLoading
+                          ? "border-slate-200 bg-slate-50 text-slate-600"
+                          : dateAvailability
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            : "border-rose-200 bg-rose-50 text-rose-700",
                       ].join(" ")}
                     >
-                      {bookingError || bookingSuccess}
+                      {availabilityCheckLoading
+                        ? "Checking availability..."
+                        : dateAvailability
+                          ? "Available for selected dates"
+                          : availabilityReason === "already_booked"
+                            ? "Not available: already booked for these dates"
+                            : availabilityReason === "invalid_dates"
+                              ? "Invalid dates"
+                              : "Not available for selected dates"}
                     </div>
                   )}
 
-                  <button
-                    type="button"
-                    disabled={!canBook || bookingLoading}
-                    onClick={handleBook}
-                    className="mt-5 w-full rounded-xl bg-[#FF6D3A]/85 px-4 py-3 text-sm font-semibold text-white hover:bg-[#FF6D3A] disabled:opacity-60"
-                  >
-                    {bookingLoading ? "Booking..." : "Book Now"}
-                  </button>
+                  <Field label="Rental Type">
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={!hasWithDriver}
+                        onClick={() => setDriverOption("with_driver")}
+                        className={
+                          !hasWithDriver
+                            ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                            : driverOption === "with_driver"
+                              ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                              : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                        }
+                      >
+                        With Driver
+                      </button>
 
-                  {vehicle.availabilityStatus === "unavailable" && (
-                    <p className="mt-2 text-xs text-slate-500">
-                      Owner marked this vehicle as unavailable.
-                    </p>
-                  )}
+                      <button
+                        type="button"
+                        disabled={!hasSelfDrive}
+                        onClick={() => setDriverOption("self_drive")}
+                        className={
+                          !hasSelfDrive
+                            ? "rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-400 cursor-not-allowed"
+                            : driverOption === "self_drive"
+                              ? "rounded-lg bg-[#1E3A5F] px-3 py-2 text-sm font-semibold text-white"
+                              : "rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+                        }
+                      >
+                        Self Drive
+                      </button>
+                    </div>
+
+                    {String(vehicle.driverOption || "").toLowerCase() !==
+                      "both" && (
+                      <p className="mt-2 text-[11px] text-slate-500">
+                        This vehicle is available only for{" "}
+                        {String(vehicle.driverOption).replace("_", " ")}.
+                      </p>
+                    )}
+                  </Field>
+
+                  <Field label="Pickup Location">
+                    <div className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
+                      {vehicle.city}, {vehicle.pickupAddress}
+                    </div>
+                  </Field>
                 </div>
+
+                {/* Summary */}
+                <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-600">Daily Rate</span>
+                    <span className="font-semibold text-[#1E3A5F]">
+                      NPR {dailyRate.toLocaleString()}
+                    </span>
+                  </div>
+
+                  <div className="mt-2 flex items-center justify-between">
+                    <span className="text-slate-600">Days</span>
+                    <span className="font-semibold text-[#1E3A5F]">
+                      {daysInclusive || 0}
+                    </span>
+                  </div>
+
+                  {driverOption === "with_driver" && driverFeePerDay > 0 && (
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="text-slate-600">Driver Fee</span>
+                      <span className="font-semibold text-[#1E3A5F]">
+                        NPR{" "}
+                        {(
+                          driverFeePerDay * (daysInclusive || 0)
+                        ).toLocaleString()}
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="mt-3 border-t border-slate-200 pt-3 flex items-center justify-between">
+                    <span className="font-semibold text-[#1E3A5F]">
+                      Grand Total
+                    </span>
+                    <span className="font-semibold text-[#FF6D3A]">
+                      NPR {tripSubtotal.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                {(bookingError || bookingSuccess) && (
+                  <div
+                    className={[
+                      "mt-4 rounded-xl border px-3 py-2 text-sm",
+                      bookingError
+                        ? "border-rose-200 bg-rose-50 text-rose-700"
+                        : "border-emerald-200 bg-emerald-50 text-emerald-700",
+                    ].join(" ")}
+                  >
+                    {bookingError || bookingSuccess}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  disabled={
+                    !canBook || bookingLoading || availabilityCheckLoading
+                  }
+                  onClick={handleBook}
+                  className="mt-5 w-full rounded-xl bg-[#FF6D3A]/85 px-4 py-3 text-sm font-semibold text-white hover:bg-[#FF6D3A] disabled:opacity-60"
+                >
+                  {bookingLoading ? "Booking..." : "Book Now"}
+                </button>
+
+                {vehicle.availabilityStatus === "unavailable" && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Owner marked this vehicle as unavailable.
+                  </p>
+                )}
               </div>
             </div>
           </div>

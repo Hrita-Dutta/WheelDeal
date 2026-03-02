@@ -1,3 +1,4 @@
+// VehiclesList.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import VehicleCard from "../components/widgets/VehicleCard";
@@ -9,38 +10,75 @@ const API_BASE = "http://localhost:8080/api";
 const VehiclesList = () => {
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(false);
   const [pageError, setPageError] = useState("");
 
-  // Filters
+  // Backend Filters
   const [location, setLocation] = useState("");
+  const [cityOptions, setCityOptions] = useState([]);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
+  // Client side Filters
   const [type, setType] = useState("All Types");
+  const [maxPrice, setMaxPrice] = useState(20000);
+  const [seatsGroup, setSeatsGroup] = useState("any");
+  const [transmission, setTransmission] = useState("any");
+  const [driverOption, setDriverOption] = useState("any");
+  const [availability, setAvailability] = useState("any");
 
-  const [maxPrice, setMaxPrice] = useState(20000); // slider max
-  const [seatsGroup, setSeatsGroup] = useState("any"); // any | 2-4 | 5-6 | 7+
-  const [transmission, setTransmission] = useState("any"); // any | manual | automatic
-  const [driverOption, setDriverOption] = useState("any"); // any | self_drive | with_driver
-  const [availability, setAvailability] = useState("any"); // any | available | unavailable
-
-  // fetch vehicles
+  // fetch vehicles from backend with filters
   useEffect(() => {
     const fetchVehicles = async () => {
       try {
-        setLoading(true);
         setPageError("");
 
-        const res = await axios.get(`${API_BASE}/vehicles`);
-        setVehicles(res.data.vehicles || []);
+        // initial page load uses loading, later changes use fetching
+        if (loading) setLoading(true);
+        else setFetching(true);
+
+        const params = {};
+
+        // send city filter to backend
+        if (location.trim()) params.city = location.trim();
+
+        // send date filters to backend
+        if (startDate && endDate) {
+          params.startDate = startDate;
+          params.endDate = endDate;
+        }
+
+        const res = await axios.get(`${API_BASE}/vehicles`, { params });
+        const list = res.data.vehicles || [];
+        setVehicles(list);
+
+        setCityOptions((prev) => {
+          if (prev.length) return prev;
+
+          const unique = Array.from(
+            new Set(
+              list
+                .map((v) => String(v.city || "").trim())
+                .filter(Boolean)
+                .map((c) => c.toLowerCase()),
+            ),
+          )
+            .map((c) => c.charAt(0).toUpperCase() + c.slice(1))
+            .sort();
+
+          return unique;
+        });
       } catch (err) {
         setPageError(err.response?.data?.message || err.message);
       } finally {
         setLoading(false);
+        setFetching(false);
       }
     };
 
     fetchVehicles();
-  }, []);
+  }, [location, startDate, endDate]);
 
-  // For slider UX: set a sensible maximum based on data
   const computedMaxPrice = useMemo(() => {
     const prices = vehicles
       .map((v) => Number(v.dailyRate || 0))
@@ -49,25 +87,15 @@ const VehiclesList = () => {
     if (!prices.length) return 20000;
 
     const max = Math.max(...prices);
-    // round up to nearest 500
     return Math.ceil(max / 500) * 500;
   }, [vehicles]);
 
-  // keep slider within computed max
   useEffect(() => {
     if (maxPrice > computedMaxPrice) setMaxPrice(computedMaxPrice);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [computedMaxPrice]);
 
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
-      // Location (city contains)
-      const matchLocation = location
-        ? String(v.city || "")
-            .toLowerCase()
-            .includes(location.toLowerCase())
-        : true;
-
       // Vehicle type
       const matchType =
         type === "All Types"
@@ -98,8 +126,7 @@ const VehiclesList = () => {
           ? true
           : String(v.transmission || "").toLowerCase() === transmission;
 
-      // Driver option
-      // If backend sometimes has "both", still allow it to match either filter.
+      // Driver option (backend may have "both")
       const vDriver = String(v.driverOption || "").toLowerCase();
       const matchDriver =
         driverOption === "any"
@@ -110,14 +137,13 @@ const VehiclesList = () => {
               ? vDriver === "with_driver" || vDriver === "both"
               : true;
 
-      // Availability
+      // Availability (backend typically returns available, but keep safety)
       const matchAvailability =
         availability === "any"
           ? true
           : String(v.availabilityStatus || "").toLowerCase() === availability;
 
       return (
-        matchLocation &&
         matchType &&
         matchPrice &&
         matchSeats &&
@@ -128,7 +154,6 @@ const VehiclesList = () => {
     });
   }, [
     vehicles,
-    location,
     type,
     maxPrice,
     seatsGroup,
@@ -139,6 +164,8 @@ const VehiclesList = () => {
 
   const clearAll = () => {
     setLocation("");
+    setStartDate("");
+    setEndDate("");
     setType("All Types");
     setMaxPrice(computedMaxPrice || 20000);
     setSeatsGroup("any");
@@ -161,7 +188,6 @@ const VehiclesList = () => {
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* PageHeader instead of breadcrumb */}
       <PageHeader crumbs={[{ label: "Home", to: "/" }]} current="Vehicles" />
 
       <div className="mx-auto container px-4 py-5">
@@ -175,8 +201,13 @@ const VehiclesList = () => {
                     Filters
                   </div>
                   <div className="mt-1 text-xs text-slate-500">
-                    Filter results instantly
+                    Filtering happens automatically
                   </div>
+                  {fetching && (
+                    <div className="mt-1 text-[11px] text-slate-400">
+                      Fetching...
+                    </div>
+                  )}
                 </div>
 
                 <button
@@ -189,12 +220,39 @@ const VehiclesList = () => {
               </div>
 
               <div className="mt-4 space-y-4">
-                <Field label="Location">
-                  <input
-                    type="text"
+                {/* City dropdown */}
+                <Field label="Location (City)">
+                  <select
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    placeholder="e.g. Kathmandu"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
+                  >
+                    <option value="">All Cities</option>
+                    {cityOptions.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+
+                {/* Backend: Date filters */}
+                <Field label="Pickup Date">
+                  <input
+                    type="date"
+                    value={startDate}
+                    min={new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
+                  />
+                </Field>
+
+                <Field label="Return Date">
+                  <input
+                    type="date"
+                    value={endDate}
+                    min={startDate || new Date().toISOString().slice(0, 10)}
+                    onChange={(e) => setEndDate(e.target.value)}
                     className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
                   />
                 </Field>
@@ -246,7 +304,7 @@ const VehiclesList = () => {
                     </div>
                   </div>
 
-                  {/* Driver option (NO BOTH OPTION) */}
+                  {/* Driver option */}
                   <div className="mt-4">
                     <div className="mb-1 text-xs font-semibold text-slate-600">
                       Driver Option
@@ -349,7 +407,8 @@ const VehiclesList = () => {
                 {filteredVehicles.length} vehicles found
               </div>
               <div className="mt-1 text-xs text-slate-500">
-                Filtering happens automatically.
+                Backend filters by City + Date (if provided). Other filters are
+                local.
               </div>
             </div>
 
