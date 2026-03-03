@@ -1,5 +1,4 @@
-// VehiclesList.jsx
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import VehicleCard from "../components/widgets/VehicleCard";
 import FullPageLoading from "../components/common/FullPageLoading";
@@ -27,31 +26,43 @@ const VehiclesList = () => {
   const [driverOption, setDriverOption] = useState("any");
   const [availability, setAvailability] = useState("any");
 
+  const isFirstLoad = useRef(true);
+
+  useEffect(() => {
+    if (!startDate || !endDate) return;
+    if (new Date(endDate) < new Date(startDate)) {
+      setEndDate("");
+    }
+  }, [startDate, endDate]);
+
   // fetch vehicles from backend with filters
   useEffect(() => {
+    const controller = new AbortController();
+
     const fetchVehicles = async () => {
       try {
         setPageError("");
 
-        // initial page load uses loading, later changes use fetching
-        if (loading) setLoading(true);
+        if (isFirstLoad.current) setLoading(true);
         else setFetching(true);
 
-        const params = {};
+        const params = {
+          ...(location.trim() ? { city: location.trim() } : {}),
+          ...(startDate && endDate ? { startDate, endDate } : {}),
+        };
 
-        // send city filter to backend
-        if (location.trim()) params.city = location.trim();
+        // console.log("GET /vehicles params =", params);
 
-        // send date filters to backend
-        if (startDate && endDate) {
-          params.startDate = startDate;
-          params.endDate = endDate;
-        }
+        const res = await axios.get(`${API_BASE}/vehicles`, {
+          params,
+          signal: controller.signal,
+          headers: { "Cache-Control": "no-cache" },
+        });
 
-        const res = await axios.get(`${API_BASE}/vehicles`, { params });
         const list = res.data.vehicles || [];
         setVehicles(list);
 
+        // build city dropdown options
         setCityOptions((prev) => {
           if (prev.length) return prev;
 
@@ -69,14 +80,18 @@ const VehiclesList = () => {
           return unique;
         });
       } catch (err) {
+        if (err.name === "CanceledError" || err.code === "ERR_CANCELED") return;
         setPageError(err.response?.data?.message || err.message);
       } finally {
         setLoading(false);
         setFetching(false);
+        isFirstLoad.current = false;
       }
     };
 
     fetchVehicles();
+
+    return () => controller.abort();
   }, [location, startDate, endDate]);
 
   const computedMaxPrice = useMemo(() => {
@@ -92,22 +107,19 @@ const VehiclesList = () => {
 
   useEffect(() => {
     if (maxPrice > computedMaxPrice) setMaxPrice(computedMaxPrice);
-  }, [computedMaxPrice]);
+  }, [computedMaxPrice]); // keep as-is
 
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
-      // Vehicle type
       const matchType =
         type === "All Types"
           ? true
           : String(v.vehicleType || "").toLowerCase() === type.toLowerCase();
 
-      // Price
       const price = Number(v.dailyRate || 0);
       const matchPrice =
         Number.isFinite(price) && price > 0 ? price <= maxPrice : true;
 
-      // Seats group
       const seats = Number(v.seats || 0);
       const matchSeats =
         seatsGroup === "any"
@@ -120,13 +132,11 @@ const VehiclesList = () => {
                 ? seats >= 7
                 : true;
 
-      // Transmission
       const matchTransmission =
         transmission === "any"
           ? true
           : String(v.transmission || "").toLowerCase() === transmission;
 
-      // Driver option (backend may have "both")
       const vDriver = String(v.driverOption || "").toLowerCase();
       const matchDriver =
         driverOption === "any"
@@ -137,7 +147,6 @@ const VehiclesList = () => {
               ? vDriver === "with_driver" || vDriver === "both"
               : true;
 
-      // Availability (backend typically returns available, but keep safety)
       const matchAvailability =
         availability === "any"
           ? true
@@ -205,7 +214,7 @@ const VehiclesList = () => {
                   </div>
                   {fetching && (
                     <div className="mt-1 text-[11px] text-slate-400">
-                      Fetching...
+                      Refreshing...
                     </div>
                   )}
                 </div>
@@ -407,8 +416,7 @@ const VehiclesList = () => {
                 {filteredVehicles.length} vehicles found
               </div>
               <div className="mt-1 text-xs text-slate-500">
-                Backend filters by City + Date (if provided). Other filters are
-                local.
+                Backend filters by City + Date (only when both dates selected).
               </div>
             </div>
 

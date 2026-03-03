@@ -1,9 +1,9 @@
 const db = require("../models");
-const { Op } = require("sequelize");
+const { Op, literal } = require("sequelize");
 
 exports.getAllVehicles = async (req, res, next) => {
   try {
-    const { city, q, vehicleType, minRate, maxRate, startDate, endDate } =
+    const { city, vehicleType, minRate, maxRate, q, startDate, endDate } =
       req.query;
 
     const where = {
@@ -12,7 +12,7 @@ exports.getAllVehicles = async (req, res, next) => {
 
     // City
     if (city && city.trim()) {
-      where.city = { [Op.iLike]: city.trim() };
+      where.city = { [Op.iLike]: `%${city.trim()}%` }; // contains, not exact
     }
 
     // Vehicle Type
@@ -20,18 +20,16 @@ exports.getAllVehicles = async (req, res, next) => {
       where.vehicleType = vehicleType.trim().toLowerCase();
     }
 
-    // Daily Rate range
+    // Rate range
     if (minRate || maxRate) {
       where.dailyRate = {};
-      if (minRate !== undefined && minRate !== "") {
+      if (minRate !== undefined && minRate !== "")
         where.dailyRate[Op.gte] = Number(minRate);
-      }
-      if (maxRate !== undefined && maxRate !== "") {
+      if (maxRate !== undefined && maxRate !== "")
         where.dailyRate[Op.lte] = Number(maxRate);
-      }
     }
 
-    // Search keyword
+    // Search q
     if (q && q.trim()) {
       const query = q.trim();
       where[Op.or] = [
@@ -46,32 +44,20 @@ exports.getAllVehicles = async (req, res, next) => {
 
     // Date availability filter
     if (startDate && endDate) {
-      if (new Date(endDate) < new Date(startDate)) {
-        return res
-          .status(400)
-          .json({ message: "endDate must be after startDate" });
-      }
+      where[Op.and] = where[Op.and] || [];
 
-      // Find vehicleIds that are already booked in that range
-      const blocked = await db.Booking.findAll({
-        attributes: ["vehicleId"],
-        where: {
-          status: { [Op.in]: ["pending", "accepted"] },
-
-          [Op.and]: [
-            { startDate: { [Op.lte]: endDate } },
-            { endDate: { [Op.gte]: startDate } },
-          ],
-        },
-        group: ["vehicleId"],
-        raw: true,
-      });
-
-      const blockedIds = blocked.map((b) => b.vehicleId);
-
-      if (blockedIds.length > 0) {
-        where.id = { [Op.notIn]: blockedIds };
-      }
+      where[Op.and].push(
+        literal(`
+          NOT EXISTS (
+            SELECT 1
+            FROM "bookings" b
+            WHERE b."vehicleId" = "vehicle"."id"
+              AND b."status" IN ('pending', 'accepted')
+              AND b."startDate" <= '${endDate}'
+              AND b."endDate" >= '${startDate}'
+          )
+        `),
+      );
     }
 
     const vehicles = await db.Vehicle.findAll({
