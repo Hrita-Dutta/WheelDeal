@@ -3,23 +3,24 @@ const { Op } = require("sequelize");
 
 exports.getAllVehicles = async (req, res, next) => {
   try {
-    const { city, q, vehicleType, minRate, maxRate } = req.query;
+    const { city, q, vehicleType, minRate, maxRate, startDate, endDate } =
+      req.query;
 
     const where = {
       availabilityStatus: "available",
     };
 
-    // Filter: City
+    // City
     if (city && city.trim()) {
       where.city = { [Op.iLike]: city.trim() };
     }
 
-    // Filter: Vehicle Type
+    // Vehicle Type
     if (vehicleType && vehicleType.trim()) {
       where.vehicleType = vehicleType.trim().toLowerCase();
     }
 
-    // Filter: Daily Rate range
+    // Daily Rate range
     if (minRate || maxRate) {
       where.dailyRate = {};
       if (minRate !== undefined && minRate !== "") {
@@ -30,7 +31,7 @@ exports.getAllVehicles = async (req, res, next) => {
       }
     }
 
-    // Search: keyword across multiple columns (case-insensitive)
+    // Search keyword
     if (q && q.trim()) {
       const query = q.trim();
       where[Op.or] = [
@@ -41,6 +42,36 @@ exports.getAllVehicles = async (req, res, next) => {
         { pickupAddress: { [Op.iLike]: `%${query}%` } },
         { plateNumber: { [Op.iLike]: `%${query}%` } },
       ];
+    }
+
+    // Date availability filter
+    if (startDate && endDate) {
+      if (new Date(endDate) < new Date(startDate)) {
+        return res
+          .status(400)
+          .json({ message: "endDate must be after startDate" });
+      }
+
+      // Find vehicleIds that are already booked in that range
+      const blocked = await db.Booking.findAll({
+        attributes: ["vehicleId"],
+        where: {
+          status: { [Op.in]: ["pending", "accepted"] },
+
+          [Op.and]: [
+            { startDate: { [Op.lte]: endDate } },
+            { endDate: { [Op.gte]: startDate } },
+          ],
+        },
+        group: ["vehicleId"],
+        raw: true,
+      });
+
+      const blockedIds = blocked.map((b) => b.vehicleId);
+
+      if (blockedIds.length > 0) {
+        where.id = { [Op.notIn]: blockedIds };
+      }
     }
 
     const vehicles = await db.Vehicle.findAll({
