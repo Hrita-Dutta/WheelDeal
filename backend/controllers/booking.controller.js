@@ -159,3 +159,69 @@ exports.cancelBooking = async (req, res, next) => {
     next(err);
   }
 };
+
+// Offline payment
+exports.chooseCashPayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const booking = await db.Booking.findOne({ where: { id } });
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    // only booking owner (customer) can set payment method
+    if (booking.userId !== req.userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    // don’t allow changing after paid
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({ message: "Payment already completed" });
+    }
+
+    await booking.update({
+      paymentMethod: "cash",
+      paymentStatus: "unpaid",
+      paymentRef: null,
+      paidAt: null,
+    });
+
+    return res.status(200).json({ message: "Cash payment selected", booking });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Online payment
+exports.startOnlinePayment = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+
+    const booking = await db.Booking.findOne({ where: { id } });
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    if (booking.userId !== req.userId) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({ message: "Payment already completed" });
+    }
+
+    const ref = `PAY-${booking.id}-${Date.now()}`;
+
+    await booking.update({
+      paymentMethod: "online",
+      paymentStatus: "pending",
+      paymentRef: ref,
+      paidAt: null,
+    });
+
+    return res.status(200).json({
+      message: "Online payment initiated",
+      booking,
+      paymentRef: ref,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
