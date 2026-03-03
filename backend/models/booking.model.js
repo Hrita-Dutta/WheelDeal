@@ -43,6 +43,29 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: "pending",
       },
 
+      // Payment
+      paymentMethod: {
+        type: DataTypes.ENUM("cash", "online"),
+        allowNull: false,
+        defaultValue: "cash",
+      },
+
+      paymentStatus: {
+        type: DataTypes.ENUM("unpaid", "pending", "paid", "failed", "refunded"),
+        allowNull: false,
+        defaultValue: "unpaid",
+      },
+
+      paymentRef: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+
+      paidAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+
       // Foreign Key (Customer)
       userId: {
         type: DataTypes.INTEGER,
