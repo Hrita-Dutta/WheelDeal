@@ -22,9 +22,9 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: 0,
       },
 
-      subtotal: { type: DataTypes.FLOAT, allowNull: false }, // dailyRate * days
-      driverFeeTotal: { type: DataTypes.FLOAT, allowNull: false }, // driverFeePerDay * days (if with_driver)
-      grandTotal: { type: DataTypes.FLOAT, allowNull: false }, // subtotal + driverFeeTotal
+      subtotal: { type: DataTypes.FLOAT, allowNull: false },
+      driverFeeTotal: { type: DataTypes.FLOAT, allowNull: false },
+      grandTotal: { type: DataTypes.FLOAT, allowNull: false },
 
       // Optional driver selection
       driverOption: {
@@ -43,6 +43,21 @@ module.exports = (sequelize, DataTypes) => {
         defaultValue: "pending",
       },
 
+      acceptedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+
+      rejectedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+
+      rejectedReason: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+
       // Payment
       paymentMethod: {
         type: DataTypes.ENUM("cash", "online"),
@@ -51,11 +66,25 @@ module.exports = (sequelize, DataTypes) => {
       },
 
       paymentStatus: {
-        type: DataTypes.ENUM("unpaid", "pending", "paid", "failed", "refunded"),
+        type: DataTypes.ENUM(
+          "unpaid",
+          "initiated",
+          "paid",
+          "failed",
+          "refunded",
+        ),
         allowNull: false,
         defaultValue: "unpaid",
       },
 
+      // store amount at booking time
+      paymentAmount: {
+        type: DataTypes.DECIMAL(12, 2),
+        allowNull: false,
+        defaultValue: 0,
+      },
+
+      // store gateway ref
       paymentRef: {
         type: DataTypes.STRING,
         allowNull: true,
@@ -66,13 +95,11 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
 
-      // Foreign Key (Customer)
       userId: {
         type: DataTypes.INTEGER,
         allowNull: false,
       },
 
-      // Foreign Key (Vehicle)
       vehicleId: {
         type: DataTypes.INTEGER,
         allowNull: false,

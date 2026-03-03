@@ -107,10 +107,14 @@ exports.createBooking = async (req, res, next) => {
 
 exports.getMyBookings = async (req, res, next) => {
   try {
-    if (req.role !== "customer") {
+    if (!req.role || req.role !== "customer") {
       return res
         .status(403)
         .json({ message: "Only customers can access this" });
+    }
+
+    if (!req.userId) {
+      return res.status(401).json({ message: "Unauthorized" });
     }
 
     const bookings = await db.Booking.findAll({
@@ -157,6 +161,54 @@ exports.cancelBooking = async (req, res, next) => {
     return res.status(200).json({ message: "Booking cancelled", booking });
   } catch (err) {
     next(err);
+  }
+};
+
+// Owner Accept
+exports.acceptBooking = async (req, res) => {
+  try {
+    const bookingId = req.params.id;
+
+    const booking = await db.Booking.findByPk(bookingId);
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    if (booking.status !== "pending") {
+      return res.status(400).json({ message: "Booking is not pending" });
+    }
+
+    booking.status = "accepted";
+    booking.acceptedAt = new Date();
+
+    await booking.save();
+
+    return res.json({ message: "Booking accepted", booking });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
+  }
+};
+
+// Owner Reject
+exports.rejectBooking = async (req, res) => {
+  try {
+    const bookingId = req.params.id;
+    const { reason } = req.body;
+
+    const booking = await db.Booking.findByPk(bookingId);
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    if (booking.status !== "pending") {
+      return res.status(400).json({ message: "Booking is not pending" });
+    }
+
+    booking.status = "rejected";
+    booking.rejectedAt = new Date();
+    booking.rejectedReason = reason || null;
+
+    await booking.save();
+
+    return res.json({ message: "Booking rejected", booking });
+  } catch (err) {
+    return res.status(500).json({ message: err.message });
   }
 };
 

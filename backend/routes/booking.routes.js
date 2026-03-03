@@ -11,5 +11,9 @@ router.patch(
   isAuth,
   bookingController.startOnlinePayment,
 );
+router.patch("/:id/accept", isAuth, bookingController.acceptBooking);
+router.patch("/:id/reject", isAuth, bookingController.rejectBooking);
+
+module.exports = router;
 
 module.exports = router;

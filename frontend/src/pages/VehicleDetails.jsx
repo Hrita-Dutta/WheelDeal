@@ -8,7 +8,6 @@ import FullPageLoading from "../components/common/FullPageLoading";
 
 const API_BASE = "http://localhost:8080/api";
 
-// ✅ first letter capital only (no full uppercase, no title case)
 const toFirstCap = (value) => {
   const s = String(value || "").trim();
   if (!s) return "—";
@@ -192,6 +191,13 @@ const VehicleDetails = () => {
     dateAvailability,
   ]);
 
+  const ownerName = useMemo(() => {
+    const first = String(vehicle?.owner?.firstName || "").trim();
+    const last = String(vehicle?.owner?.lastName || "").trim();
+    const name = `${first} ${last}`.trim();
+    return name ? toFirstCap(name) : "—";
+  }, [vehicle]);
+
   const handleBook = async () => {
     setBookingError("");
     setBookingSuccess("");
@@ -255,21 +261,13 @@ const VehicleDetails = () => {
         },
       );
 
-      setBookingSuccess("Booking placed! Waiting for owner approval.");
+      setBookingSuccess("Booking placed! Waiting for owner approval. ");
     } catch (err) {
       setBookingError(err.response?.data?.message || err.message);
     } finally {
       setBookingLoading(false);
     }
   };
-
-  // ✅ owner name: first letter capital only
-  const ownerName = useMemo(() => {
-    const first = String(vehicle?.owner?.firstName || "").trim();
-    const last = String(vehicle?.owner?.lastName || "").trim();
-    const name = `${first} ${last}`.trim();
-    return name ? toFirstCap(name) : "—";
-  }, [vehicle]);
 
   if (loading) return <FullPageLoading />;
 
@@ -425,12 +423,10 @@ const VehicleDetails = () => {
                     label="Seats"
                     value={vehicle.seats ? `${vehicle.seats}` : "—"}
                   />
-                  {/* ✅ first letter capital */}
                   <SpecCard
                     label="Fuel Type"
                     value={toFirstCap(vehicle.fuelType)}
                   />
-                  {/* ✅ first letter capital */}
                   <SpecCard
                     label="Transmission"
                     value={toFirstCap(vehicle.transmission)}
@@ -451,7 +447,6 @@ const VehicleDetails = () => {
                         (vehicle.owner?.lastName?.[0] || "W").toUpperCase()}
                     </div>
                     <div>
-                      {/* ✅ first letter capital */}
                       <div className="text-sm font-semibold text-[#1E3A5F]">
                         {ownerName}
                       </div>

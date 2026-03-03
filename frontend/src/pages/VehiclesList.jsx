@@ -393,9 +393,7 @@ const VehiclesList = () => {
               <div className="text-sm font-semibold text-[#1E3A5F]">
                 {filteredVehicles.length} vehicles found
               </div>
-              <div className="mt-1 text-xs text-slate-500">
-                Backend filters by City + Date (only when both dates selected).
-              </div>
+              <div className="mt-1 text-xs text-slate-500">Some message</div>
             </div>
 
             <div className="mt-5">
