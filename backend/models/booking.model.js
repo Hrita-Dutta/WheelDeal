@@ -34,11 +34,11 @@ module.exports = (sequelize, DataTypes) => {
 
       status: {
         type: DataTypes.ENUM(
-          "pending", // customer created, waiting for owner
-          "accepted", // owner approved
-          "rejected", // owner declined
-          "cancelled", // customer cancelled
-          "completed", // finished rental
+          "pending",
+          "accepted",
+          "rejected",
+          "cancelled",
+          "completed",
         ),
         defaultValue: "pending",
       },

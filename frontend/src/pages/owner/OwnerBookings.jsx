@@ -106,9 +106,9 @@ const OwnerBookings = () => {
 
       setActionLoadingId(bookingId);
 
-      const res = await axios.patch(
-        `${API_BASE}/owner/bookings/${bookingId}`,
-        { status }, // "accepted" | "rejected"
+      await axios.patch(
+        `${API_BASE}/owner/bookings/${bookingId}/status`,
+        { status }, // accepted / rejected
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
@@ -236,7 +236,7 @@ const OwnerBookings = () => {
                       </span>
                     </td>
                     <td className="py-4 font-semibold text-emerald-600">
-                      NPR {Number(b.totalPrice || 0).toLocaleString()}
+                      NPR {Number(b.grandTotal || 0).toLocaleString()}
                     </td>
 
                     <td className="py-4">
