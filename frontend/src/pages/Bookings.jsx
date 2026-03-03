@@ -82,9 +82,8 @@ const Bookings = () => {
         { headers: { Authorization: `Bearer ${token}` } },
       );
     } catch (err) {
-      // rollback if failed
       setPageError(err.response?.data?.message || err.message);
-      // refetch to be safe
+
       try {
         const res = await axios.get(`${API_BASE}/bookings/me`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -167,13 +166,16 @@ const Bookings = () => {
         {/* List */}
         <div className="space-y-5 ">
           {filtered.map((b) => {
-            const v = b.vehicle; // included from backend include {as:"vehicle"}
+            const v = b.vehicle;
             const title =
               v?.title || `${v?.brand || ""} ${v?.model || ""}`.trim();
             const img =
               (Array.isArray(v?.imageUrls) && v.imageUrls.find(Boolean)) ||
               v?.imageUrl ||
               null;
+
+            const total =
+              Number(b.grandTotal ?? b.totalPrice ?? b.subtotal ?? 0) || 0;
 
             return (
               <div
@@ -244,8 +246,19 @@ const Bookings = () => {
                   <div className="md:text-right">
                     <p className="text-sm text-slate-500">Total Price</p>
                     <p className="text-2xl font-bold text-slate-800">
-                      NPR {Number(b.totalPrice || 0).toLocaleString()}
+                      NPR {total.toLocaleString()}
                     </p>
+
+                    {/* Optional breakdown (remove if you don't want) */}
+                    <div className="mt-1 text-xs text-slate-500">
+                      Subtotal: NPR {Number(b.subtotal || 0).toLocaleString()}{" "}
+                      {Number(b.driverFeeTotal || 0) > 0 && (
+                        <>
+                          • Driver: NPR{" "}
+                          {Number(b.driverFeeTotal || 0).toLocaleString()}
+                        </>
+                      )}
+                    </div>
                   </div>
 
                   <div className="flex gap-3">
