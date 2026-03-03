@@ -24,9 +24,11 @@ const VehiclesList = () => {
   const [seatsGroup, setSeatsGroup] = useState("any");
   const [transmission, setTransmission] = useState("any");
   const [driverOption, setDriverOption] = useState("any");
-  const [availability, setAvailability] = useState("any");
 
   const isFirstLoad = useRef(true);
+
+  // Track if user manually changed slider
+  const priceTouched = useRef(false);
 
   useEffect(() => {
     if (!startDate || !endDate) return;
@@ -35,7 +37,7 @@ const VehiclesList = () => {
     }
   }, [startDate, endDate]);
 
-  // fetch vehicles from backend with filters
+  // fetch vehicles from backend
   useEffect(() => {
     const controller = new AbortController();
 
@@ -51,8 +53,6 @@ const VehiclesList = () => {
           ...(startDate && endDate ? { startDate, endDate } : {}),
         };
 
-        // console.log("GET /vehicles params =", params);
-
         const res = await axios.get(`${API_BASE}/vehicles`, {
           params,
           signal: controller.signal,
@@ -62,7 +62,7 @@ const VehiclesList = () => {
         const list = res.data.vehicles || [];
         setVehicles(list);
 
-        // build city dropdown options
+        // city dropdown options
         setCityOptions((prev) => {
           if (prev.length) return prev;
 
@@ -90,7 +90,6 @@ const VehiclesList = () => {
     };
 
     fetchVehicles();
-
     return () => controller.abort();
   }, [location, startDate, endDate]);
 
@@ -106,8 +105,13 @@ const VehiclesList = () => {
   }, [vehicles]);
 
   useEffect(() => {
-    if (maxPrice > computedMaxPrice) setMaxPrice(computedMaxPrice);
-  }, [computedMaxPrice]); // keep as-is
+    if (!priceTouched.current) {
+      setMaxPrice(computedMaxPrice);
+    } else {
+      // if user touched, only clamp down when list max goes below chosen max
+      setMaxPrice((prev) => Math.min(prev, computedMaxPrice));
+    }
+  }, [computedMaxPrice]);
 
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
@@ -147,40 +151,27 @@ const VehiclesList = () => {
               ? vDriver === "with_driver" || vDriver === "both"
               : true;
 
-      const matchAvailability =
-        availability === "any"
-          ? true
-          : String(v.availabilityStatus || "").toLowerCase() === availability;
-
       return (
         matchType &&
         matchPrice &&
         matchSeats &&
         matchTransmission &&
-        matchDriver &&
-        matchAvailability
+        matchDriver
       );
     });
-  }, [
-    vehicles,
-    type,
-    maxPrice,
-    seatsGroup,
-    transmission,
-    driverOption,
-    availability,
-  ]);
+  }, [vehicles, type, maxPrice, seatsGroup, transmission, driverOption]);
 
   const clearAll = () => {
+    // reset slider sync behavior
+    priceTouched.current = false;
+
     setLocation("");
     setStartDate("");
     setEndDate("");
     setType("All Types");
-    setMaxPrice(computedMaxPrice || 20000);
     setSeatsGroup("any");
     setTransmission("any");
     setDriverOption("any");
-    setAvailability("any");
   };
 
   if (loading) return <FullPageLoading text="Loading vehicles..." />;
@@ -245,7 +236,7 @@ const VehiclesList = () => {
                   </select>
                 </Field>
 
-                {/* Backend: Date filters */}
+                {/* Date filters */}
                 <Field label="Pickup Date">
                   <input
                     type="date"
@@ -302,7 +293,10 @@ const VehiclesList = () => {
                       max={computedMaxPrice}
                       step={500}
                       value={maxPrice}
-                      onChange={(e) => setMaxPrice(Number(e.target.value))}
+                      onChange={(e) => {
+                        priceTouched.current = true;
+                        setMaxPrice(Number(e.target.value));
+                      }}
                       className="mt-2 w-full accent-[#1E3A5F]"
                     />
                     <div className="mt-1 flex justify-between text-[11px] text-slate-500">
@@ -387,22 +381,6 @@ const VehiclesList = () => {
                         onChange={() => setTransmission("automatic")}
                       />
                     </div>
-                  </div>
-
-                  {/* Availability */}
-                  <div className="mt-4">
-                    <div className="mb-1 text-xs font-semibold text-slate-600">
-                      Availability
-                    </div>
-                    <select
-                      value={availability}
-                      onChange={(e) => setAvailability(e.target.value)}
-                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none focus:border-slate-300"
-                    >
-                      <option value="any">Any</option>
-                      <option value="available">Available</option>
-                      <option value="unavailable">Unavailable</option>
-                    </select>
                   </div>
                 </div>
               </div>

@@ -8,6 +8,14 @@ import FullPageLoading from "../components/common/FullPageLoading";
 
 const API_BASE = "http://localhost:8080/api";
 
+// ✅ first letter capital only (no full uppercase, no title case)
+const toFirstCap = (value) => {
+  const s = String(value || "").trim();
+  if (!s) return "—";
+  const normalized = s.replace(/_/g, " ").toLowerCase();
+  return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+};
+
 const VehicleDetails = () => {
   const nav = useNavigate();
   const { id } = useParams();
@@ -17,12 +25,12 @@ const VehicleDetails = () => {
   const roleFromRedux = useSelector((state) => state.auth.role);
   const role = roleFromRedux || localStorage.getItem("role");
 
-  // vehicle data
+  // Vehicle data
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
 
-  // booking inputs
+  // Booking inputs
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [driverOption, setDriverOption] = useState("self_drive"); // self_drive | with_driver
@@ -30,16 +38,16 @@ const VehicleDetails = () => {
   const [bookingSuccess, setBookingSuccess] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
 
-  // availability check (backend filter logic)
+  // Availability check (backend filter logic)
   const [availabilityCheckLoading, setAvailabilityCheckLoading] =
     useState(false);
   const [dateAvailability, setDateAvailability] = useState(null); // null | true | false
   const [availabilityReason, setAvailabilityReason] = useState("");
 
-  // gallery
+  // Gallery
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
-  // fetch vehicle
+  // Fetch vehicle
   useEffect(() => {
     const fetchVehicle = async () => {
       try {
@@ -61,14 +69,14 @@ const VehicleDetails = () => {
 
   useEffect(() => {
     const checkAvailability = async () => {
-      // reset if not enough input
+      // Reset if not enough input
       if (!startDate || !endDate) {
         setDateAvailability(null);
         setAvailabilityReason("");
         return;
       }
 
-      // basic frontend validation first
+      // Basic frontend validation first
       if (new Date(endDate) < new Date(startDate)) {
         setDateAvailability(false);
         setAvailabilityReason("invalid_dates");
@@ -123,6 +131,7 @@ const VehicleDetails = () => {
     ) {
       setDriverOption("self_drive");
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle]);
 
   const images = useMemo(() => {
@@ -166,7 +175,7 @@ const VehicleDetails = () => {
     if (!startDate || !endDate) return false;
     if (daysInclusive <= 0) return false;
 
-    // block booking if backend says not available for these dates
+    // Block booking if backend says not available for these dates
     if (dateAvailability === false) return false;
 
     const opt = String(vehicle.driverOption || "").toLowerCase();
@@ -188,7 +197,7 @@ const VehicleDetails = () => {
     setBookingSuccess("");
 
     if (!token) {
-      setBookingError("Please login to book a vehicle.");
+      setBookingError("Please log in to book a vehicle.");
       nav("/login");
       return;
     }
@@ -206,16 +215,14 @@ const VehicleDetails = () => {
     }
 
     if (!startDate || !endDate) {
-      setBookingError("Please select pickup and return date.");
+      setBookingError("Please select a pickup and return date.");
       return;
     }
 
     if (daysInclusive <= 0) {
-      setBookingError("Return date must be after pickup date.");
+      setBookingError("Return date must be on or after the pickup date.");
       return;
     }
-
-    // final guard (backend-filter logic result)
 
     if (dateAvailability === false) {
       setBookingError("This vehicle is not available for the selected dates.");
@@ -224,11 +231,11 @@ const VehicleDetails = () => {
 
     const opt = String(vehicle.driverOption || "").toLowerCase();
     if (opt === "self_drive" && driverOption !== "self_drive") {
-      setBookingError("This vehicle is available only for self drive.");
+      setBookingError("This vehicle is available only for self-drive.");
       return;
     }
     if (opt === "with_driver" && driverOption !== "with_driver") {
-      setBookingError("This vehicle is available only with driver.");
+      setBookingError("This vehicle is available only with a driver.");
       return;
     }
 
@@ -255,6 +262,14 @@ const VehicleDetails = () => {
       setBookingLoading(false);
     }
   };
+
+  // ✅ owner name: first letter capital only
+  const ownerName = useMemo(() => {
+    const first = String(vehicle?.owner?.firstName || "").trim();
+    const last = String(vehicle?.owner?.lastName || "").trim();
+    const name = `${first} ${last}`.trim();
+    return name ? toFirstCap(name) : "—";
+  }, [vehicle]);
 
   if (loading) return <FullPageLoading />;
 
@@ -344,7 +359,7 @@ const VehicleDetails = () => {
                   )}
                 </div>
 
-                {/* Thumbs */}
+                {/* Thumbnails */}
                 {images.length > 0 && (
                   <div className="mt-4 flex items-center gap-2">
                     <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
@@ -394,7 +409,7 @@ const VehicleDetails = () => {
                     </span>
                     <span className="text-amber-500">★★★★★</span>
                     <span className="text-xs text-slate-500">
-                      (reviews later)
+                      (Reviews coming soon)
                     </span>
                   </div>
                 </div>
@@ -410,12 +425,17 @@ const VehicleDetails = () => {
                     label="Seats"
                     value={vehicle.seats ? `${vehicle.seats}` : "—"}
                   />
-                  <SpecCard label="Fuel Type" value={vehicle.fuelType || "—"} />
+                  {/* ✅ first letter capital */}
+                  <SpecCard
+                    label="Fuel Type"
+                    value={toFirstCap(vehicle.fuelType)}
+                  />
+                  {/* ✅ first letter capital */}
                   <SpecCard
                     label="Transmission"
-                    value={vehicle.transmission || "—"}
+                    value={toFirstCap(vehicle.transmission)}
                   />
-                  <SpecCard label="City" value={vehicle.city || "—"} />
+                  <SpecCard label="City" value={toFirstCap(vehicle.city)} />
                 </div>
               </div>
 
@@ -427,14 +447,13 @@ const VehicleDetails = () => {
                 <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-center gap-3">
                     <div className="h-10 w-10 rounded-full bg-[#1E3A5F] text-white grid place-items-center text-sm font-semibold">
-                      {(vehicle.owner?.firstName?.[0] || "O") +
-                        (vehicle.owner?.lastName?.[0] || "W")}
+                      {(vehicle.owner?.firstName?.[0] || "O").toUpperCase() +
+                        (vehicle.owner?.lastName?.[0] || "W").toUpperCase()}
                     </div>
                     <div>
+                      {/* ✅ first letter capital */}
                       <div className="text-sm font-semibold text-[#1E3A5F]">
-                        {vehicle.owner
-                          ? `${vehicle.owner.firstName} ${vehicle.owner.lastName}`
-                          : "Owner"}
+                        {ownerName}
                       </div>
                       <div className="text-xs text-slate-500">
                         {vehicle.pickupAddress || "Pickup location"}
@@ -461,9 +480,8 @@ const VehicleDetails = () => {
               </div>
             </div>
 
-            {/* Right booking card (sticky + availability filter) */}
+            {/* Right booking card */}
             <div className="lg:col-span-4 lg:self-start">
-              {/* FIX top-18 -> top-24 */}
               <div className="sticky top-24 z-10 rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-end justify-between">
                   <div className="text-sm font-semibold text-[#1E3A5F]">
@@ -493,7 +511,6 @@ const VehicleDetails = () => {
                     />
                   </Field>
 
-                  {/* Availability message based on backend filter */}
                   {(availabilityCheckLoading || dateAvailability !== null) && (
                     <div
                       className={[
@@ -554,14 +571,14 @@ const VehicleDetails = () => {
                       "both" && (
                       <p className="mt-2 text-[11px] text-slate-500">
                         This vehicle is available only for{" "}
-                        {String(vehicle.driverOption).replace("_", " ")}.
+                        {toFirstCap(vehicle.driverOption)}.
                       </p>
                     )}
                   </Field>
 
                   <Field label="Pickup Location">
                     <div className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">
-                      {vehicle.city}, {vehicle.pickupAddress}
+                      {toFirstCap(vehicle.city)}, {vehicle.pickupAddress}
                     </div>
                   </Field>
                 </div>
@@ -630,7 +647,7 @@ const VehicleDetails = () => {
 
                 {vehicle.availabilityStatus === "unavailable" && (
                   <p className="mt-2 text-xs text-slate-500">
-                    Owner marked this vehicle as unavailable.
+                    The owner marked this vehicle as unavailable.
                   </p>
                 )}
               </div>
