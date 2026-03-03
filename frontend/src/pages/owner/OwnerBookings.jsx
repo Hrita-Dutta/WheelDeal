@@ -1,3 +1,4 @@
+// OwnerBookings.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useSelector } from "react-redux";
@@ -23,7 +24,6 @@ const OwnerBookings = () => {
 
   const normalizeStatus = (status) => {
     const s = String(status || "").toLowerCase();
-    // handle both "canceled" and "cancelled"
     if (s === "canceled") return "cancelled";
     return s;
   };
@@ -96,7 +96,6 @@ const OwnerBookings = () => {
     });
   }, [bookings, activeTab, query]);
 
-  // approve/reject
   const updateStatus = async (bookingId, status) => {
     try {
       if (!token) {
@@ -106,17 +105,16 @@ const OwnerBookings = () => {
 
       setActionLoadingId(bookingId);
 
-      await axios.patch(
+      const res = await axios.patch(
         `${API_BASE}/owner/bookings/${bookingId}/status`,
-        { status }, // accepted / rejected
+        { status }, // "accepted" | "rejected"
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
       const updated = res.data.booking;
 
-      // update list in UI
       setBookings((prev) =>
-        prev.map((b) => (b.id === updated.id ? updated : b)),
+        prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
       );
     } catch (err) {
       alert(err.response?.data?.message || err.message);
@@ -226,6 +224,7 @@ const OwnerBookings = () => {
                     <td className="py-4 text-slate-700">{vehicleTitle}</td>
                     <td className="py-4 text-slate-700">{b.startDate}</td>
                     <td className="py-4 text-slate-700">{b.endDate}</td>
+
                     <td className="py-4">
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-semibold ${badgeClass(
@@ -235,6 +234,7 @@ const OwnerBookings = () => {
                         {status}
                       </span>
                     </td>
+
                     <td className="py-4 font-semibold text-emerald-600">
                       NPR {Number(b.grandTotal || 0).toLocaleString()}
                     </td>
