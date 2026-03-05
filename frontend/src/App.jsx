@@ -25,6 +25,9 @@ import OwnerEarnings from "./pages/owner/OwnerEarnings";
 import OwnerReviews from "./pages/owner/OwnerReviews";
 import OwnerSettings from "./pages/owner/OwnerSettings";
 import AddVehicle from "./pages/owner/OwnerAddVehicle";
+import KhaltiCallback from "./pages/KhaltiCallback";
+import KhaltiReturn from "./pages/KhaltiReturn";
+import BookingDetails from "./pages/BookingDetails";
 
 const App = () => {
   return (
@@ -39,7 +42,10 @@ const App = () => {
           <Route path="vehicles" element={<VehiclesList />} />
           <Route path="vehicles/:id" element={<VehicleDetails />} />
           <Route path="bookings" element={<Bookings />} />
+          <Route path="/bookings/:id" element={<BookingDetails />} />
           <Route path="customer" element={<CustomerProfile />} />
+          <Route path="/khalti/callback" element={<KhaltiCallback />} />
+          <Route path="/khalti/return" element={<KhaltiReturn />} />
         </Route>
         <Route path="unauthorized" element={<Unauthorized />} />
 

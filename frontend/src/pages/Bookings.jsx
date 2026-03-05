@@ -17,7 +17,7 @@ const Bookings = () => {
 
   const isLoggedIn = !!token;
 
-  // Only customer
+  // For customer
   if (isLoggedIn && role && role !== "customer") {
     return <Navigate to="/unauthorized" replace />;
   }
@@ -67,6 +67,13 @@ const Bookings = () => {
     else setLoading(false);
   }, [token]);
 
+  const refreshBookings = async () => {
+    const res = await axios.get(`${API_BASE}/bookings/me`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    setBookings(res.data.bookings || []);
+  };
+
   const handleCancel = async (bookingId) => {
     try {
       // optimistic UI
@@ -85,11 +92,69 @@ const Bookings = () => {
       setPageError(err.response?.data?.message || err.message);
 
       try {
-        const res = await axios.get(`${API_BASE}/bookings/me`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        setBookings(res.data.bookings || []);
+        await refreshBookings();
       } catch (_) {}
+    }
+  };
+
+  const updatePaymentMethod = async (bookingId, paymentMethod) => {
+    try {
+      await axios.patch(
+        `${API_BASE}/bookings/${bookingId}/payment-method`,
+        { paymentMethod },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      await refreshBookings();
+    } catch (err) {
+      alert(err.response?.data?.message || err.message);
+    }
+  };
+
+  const handlePayWithKhalti = async (bookingId) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const res = await axios.post(
+        `${API_BASE}/payments/khalti/initiate`,
+        { bookingId },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      const paymentUrl = res.data?.paymentUrl;
+
+      if (!paymentUrl) {
+        alert("Payment url not received");
+        return;
+      }
+
+      window.location.href = paymentUrl;
+    } catch (err) {
+      alert(err.response?.data?.message || err.message);
+    }
+  };
+
+  const handleCashOnPickup = async (bookingId) => {
+    try {
+      const token = localStorage.getItem("token");
+
+      const res = await axios.post(
+        `${API_BASE}/payments/cash`,
+        { bookingId },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      const updated = res.data?.booking;
+
+      if (updated?.id) {
+        setBookings((prev) =>
+          prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
+        );
+      } else {
+        await refreshBookings();
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || err.message);
     }
   };
 
@@ -177,6 +242,21 @@ const Bookings = () => {
             const total =
               Number(b.grandTotal ?? b.totalPrice ?? b.subtotal ?? 0) || 0;
 
+            const statusLower = String(b.status || "").toLowerCase();
+            const paymentMethodLower = String(
+              b.paymentMethod || "",
+            ).toLowerCase();
+            const paymentStatusLower = String(
+              b.paymentStatus || "",
+            ).toLowerCase();
+
+            const isAccepted = statusLower === "accepted";
+            const isPaid = paymentStatusLower === "paid";
+            const showPayNow =
+              isAccepted && !isPaid && paymentMethodLower === "online";
+            const showCashInfo =
+              isAccepted && !isPaid && paymentMethodLower === "cash";
+
             return (
               <div
                 key={b.id}
@@ -211,11 +291,18 @@ const Bookings = () => {
                       >
                         {String(b.status || "").toUpperCase()}
                       </span>
+
+                      {isPaid && (
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                          PAID
+                        </span>
+                      )}
                     </div>
 
                     <div className="text-sm font-semibold text-[#1E3A5F]">
                       {title || "Vehicle"}
                     </div>
+
                     <div className="mt-1 text-xs text-slate-500">
                       {v?.year ? `${v.year} Model • ` : ""}
                       {v?.vehicleType ? v.vehicleType.toUpperCase() : ""}
@@ -238,6 +325,29 @@ const Bookings = () => {
                         {v.city}, {v.pickupAddress}
                       </div>
                     )}
+
+                    {isAccepted && !isPaid && (
+                      <div className="mt-3 text-xs text-slate-600">
+                        Payment method:{" "}
+                        <span className="font-semibold">
+                          {paymentMethodLower
+                            ? paymentMethodLower.toUpperCase()
+                            : "NOT SET"}
+                        </span>{" "}
+                        • Status:{" "}
+                        <span className="font-semibold">
+                          {paymentStatusLower
+                            ? paymentStatusLower.toUpperCase()
+                            : "UNPAID"}
+                        </span>
+                      </div>
+                    )}
+
+                    {showCashInfo && (
+                      <div className="mt-1 text-xs text-slate-600">
+                        Pay by cash on pickup.
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -248,38 +358,72 @@ const Bookings = () => {
                     <p className="text-2xl font-bold text-slate-800">
                       NPR {total.toLocaleString()}
                     </p>
-
-                    {/* Optional breakdown (remove if you don't want) */}
-                    <div className="mt-1 text-xs text-slate-500">
-                      Subtotal: NPR {Number(b.subtotal || 0).toLocaleString()}{" "}
-                      {Number(b.driverFeeTotal || 0) > 0 && (
-                        <>
-                          • Driver: NPR{" "}
-                          {Number(b.driverFeeTotal || 0).toLocaleString()}
-                        </>
-                      )}
-                    </div>
                   </div>
 
-                  <div className="flex gap-3">
-                    <button
-                      type="button"
-                      onClick={() => nav(`/vehicles/${b.vehicleId}`)}
-                      className="px-4 py-2 text-sm font-semibold border border-slate-200 rounded-lg hover:bg-slate-50"
-                    >
-                      View Vehicle
-                    </button>
-
-                    {["pending", "accepted"].includes(
-                      String(b.status || "").toLowerCase(),
-                    ) && (
+                  <div className="flex flex-col md:items-end gap-3 w-full md:w-auto">
+                    <div className="flex gap-3">
                       <button
                         type="button"
-                        onClick={() => handleCancel(b.id)}
-                        className="px-4 py-2 text-sm font-semibold bg-rose-100 text-rose-700 rounded-lg hover:bg-rose-200"
+                        onClick={() => nav(`/bookings/${b.id}`)}
+                        className="px-4 py-2 text-sm font-semibold border border-slate-200 rounded-lg hover:bg-slate-50"
                       >
-                        Cancel
+                        View Details
                       </button>
+
+                      {["pending", "accepted"].includes(statusLower) && (
+                        <button
+                          type="button"
+                          onClick={() => handleCancel(b.id)}
+                          className="px-4 py-2 text-sm font-semibold bg-rose-100 text-rose-700 rounded-lg hover:bg-rose-200"
+                        >
+                          Cancel
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Payment actions */}
+                    {isAccepted && !isPaid && (
+                      <div className="flex flex-wrap gap-2 md:justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleCashOnPickup(b.id)}
+                          className={`px-4 py-2 text-sm font-semibold rounded-lg border ${
+                            paymentMethodLower === "cash"
+                              ? "bg-[#1E3A5F] text-white border-[#1E3A5F]"
+                              : "border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          Cash On Pickup
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => updatePaymentMethod(b.id, "online")}
+                          className={`px-4 py-2 text-sm font-semibold rounded-lg border ${
+                            paymentMethodLower === "online"
+                              ? "bg-[#1E3A5F] text-white border-[#1E3A5F]"
+                              : "border-slate-200 hover:bg-slate-50"
+                          }`}
+                        >
+                          Pay Online
+                        </button>
+
+                        {showPayNow && (
+                          <button
+                            type="button"
+                            onClick={() => handlePayWithKhalti(b.id)}
+                            className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#FF6D3A] text-white hover:bg-[#ff5b20]"
+                          >
+                            Pay Now
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {isPaid && (
+                      <div className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2 md:text-right">
+                        Payment Completed
+                      </div>
                     )}
                   </div>
                 </div>
