@@ -62,7 +62,7 @@ module.exports = (sequelize, DataTypes) => {
       paymentMethod: {
         type: DataTypes.ENUM("cash", "online"),
         allowNull: false,
-        defaultValue: "cash",
+        defaultValue: null,
       },
 
       paymentStatus: {

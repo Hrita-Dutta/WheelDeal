@@ -277,3 +277,150 @@ exports.startOnlinePayment = async (req, res, next) => {
     next(err);
   }
 };
+
+// Update booking payment method
+exports.updatePaymentMethod = async (req, res, next) => {
+  try {
+    if (req.role !== "customer") {
+      return res
+        .status(403)
+        .json({ message: "Only customers can update payment" });
+    }
+
+    const bookingId = req.params.id;
+    const { paymentMethod } = req.body;
+
+    if (!paymentMethod || !["cash", "online"].includes(paymentMethod)) {
+      return res
+        .status(400)
+        .json({ message: "paymentMethod must be cash or online" });
+    }
+
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId, userId: req.userId },
+    });
+
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    // Only after accepted
+    if (booking.status !== "accepted") {
+      return res.status(400).json({
+        message:
+          "Payment method can be selected only after booking is accepted",
+      });
+    }
+
+    // If already paid, block changes
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({ message: "Booking already paid" });
+    }
+
+    booking.paymentMethod = paymentMethod;
+    await booking.save();
+
+    return res.status(200).json({ booking });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Cancel Booking
+exports.cancelBooking = async (req, res, next) => {
+  try {
+    const bookingId = req.params.id;
+
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId, userId: req.userId },
+    });
+
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res
+        .status(400)
+        .json({ message: "Paid bookings cannot be cancelled" });
+    }
+
+    booking.status = "cancelled";
+    await booking.save();
+
+    return res.json({ booking });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Get booking by Id
+exports.getBookingById = async (req, res, next) => {
+  try {
+    const bookingId = Number(req.params.id);
+
+    if (!bookingId) {
+      return res.status(400).json({ message: "Invalid booking id" });
+    }
+
+    // Customer can view only own booking
+    if (req.role === "customer") {
+      const booking = await db.Booking.findOne({
+        where: { id: bookingId, userId: req.userId },
+        include: [
+          { model: db.Vehicle, as: "vehicle" },
+          {
+            model: db.User,
+            as: "customer",
+            attributes: ["id", "firstName", "lastName", "email"],
+          },
+        ],
+      });
+
+      if (!booking)
+        return res.status(404).json({ message: "Booking not found" });
+
+      return res.status(200).json({ booking });
+    }
+
+    // Owner can view booking of own vehicle
+    if (req.role === "owner") {
+      const booking = await db.Booking.findOne({
+        where: { id: bookingId },
+        include: [
+          {
+            model: db.Vehicle,
+            as: "vehicle",
+            where: { ownerId: req.userId }, // only owner’s vehicles
+          },
+          {
+            model: db.User,
+            as: "customer",
+            attributes: ["id", "firstName", "lastName", "email"],
+          },
+        ],
+      });
+
+      if (!booking)
+        return res.status(404).json({ message: "Booking not found" });
+
+      return res.status(200).json({ booking });
+    }
+
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId },
+      include: [
+        { model: db.Vehicle, as: "vehicle" },
+        {
+          model: db.User,
+          as: "customer",
+          attributes: ["id", "firstName", "lastName", "email"],
+        },
+      ],
+    });
+
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    return res.status(200).json({ booking });
+  } catch (err) {
+    next(err);
+  }
+};

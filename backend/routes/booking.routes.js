@@ -4,6 +4,7 @@ const bookingController = require("../controllers/booking.controller");
 
 router.post("/", isAuth, bookingController.createBooking);
 router.get("/me", isAuth, bookingController.getMyBookings);
+router.get("/:id", isAuth, bookingController.getBookingById);
 router.patch("/:id/cancel", isAuth, bookingController.cancelBooking);
 router.patch("/:id/payment/cash", isAuth, bookingController.chooseCashPayment);
 router.patch(
@@ -13,6 +14,11 @@ router.patch(
 );
 router.patch("/:id/accept", isAuth, bookingController.acceptBooking);
 router.patch("/:id/reject", isAuth, bookingController.rejectBooking);
+router.patch(
+  "/:id/payment-method",
+  isAuth,
+  bookingController.updatePaymentMethod,
+);
 
 module.exports = router;
 

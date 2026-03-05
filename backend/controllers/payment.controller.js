@@ -1,7 +1,11 @@
 const axios = require("axios");
 const db = require("../models");
 
-const KHALTI_BASE_URL = "https://khalti.com/api/v2";
+// TEST: https://a.khalti.com/api/v2/epayment
+// LIVE: https://khalti.com/api/v2/epayment
+const KHALTI_BASE_URL =
+  process.env.KHALTI_BASE_URL || "https://a.khalti.com/api/v2/epayment";
+
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
 function khaltiHeaders() {
@@ -10,7 +14,7 @@ function khaltiHeaders() {
     throw new Error("KHALTI_SECRET_KEY is missing in .env");
   }
   return {
-    Authorization: `Key ${secret}`, // "Key " with capital K
+    Authorization: `key ${secret}`,
     "Content-Type": "application/json",
   };
 }
@@ -38,9 +42,11 @@ exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
         .json({ message: "Pay only after booking is accepted" });
     }
 
-    //  online payment
-    booking.paymentMethod = "online";
-    await booking.save();
+    if (booking.paymentMethod !== "online") {
+      return res
+        .status(400)
+        .json({ message: "This booking is not for online payment" });
+    }
 
     if (booking.paymentStatus === "paid") {
       return res.status(400).json({ message: "Already paid" });
@@ -62,7 +68,7 @@ exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
     };
 
     const khaltiRes = await axios.post(
-      `${KHALTI_BASE_URL}/epayment/initiate/`,
+      `${KHALTI_BASE_URL}/initiate/`,
       payload,
       { headers: khaltiHeaders() },
     );
@@ -75,7 +81,7 @@ exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
     }
 
     booking.paymentStatus = "initiated";
-    booking.paymentRef = pidx; // store pidx here
+    booking.paymentRef = pidx;
     booking.paymentAmount = booking.grandTotal;
     await booking.save();
 
@@ -98,7 +104,7 @@ exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
         .json({ message: "Only customers can verify payment" });
     }
 
-    const { bookingId } = req.body;
+    const { bookingId, pidx: pidxFromClient } = req.body;
     if (!bookingId)
       return res.status(400).json({ message: "bookingId is required" });
 
@@ -107,11 +113,17 @@ exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
     });
     if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-    const pidx = booking.paymentRef;
-    if (!pidx)
+    const pidx = pidxFromClient || booking.paymentRef;
+    if (!pidx) {
       return res
         .status(400)
         .json({ message: "No pidx found. Initiate payment first." });
+    }
+
+    if (!booking.paymentRef && pidxFromClient) {
+      booking.paymentRef = pidxFromClient;
+      await booking.save();
+    }
 
     const lookupRes = await axios.post(
       `${KHALTI_BASE_URL}/epayment/lookup/`,
@@ -145,5 +157,50 @@ exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
     });
   } catch (err) {
     return next(err);
+  }
+};
+
+// Cash on pickup
+exports.setCashOnPickupForBooking = async (req, res, next) => {
+  try {
+    if (req.role !== "customer") {
+      return res.status(403).json({ message: "Only customers can do this" });
+    }
+
+    const { bookingId } = req.body;
+    if (!bookingId) {
+      return res.status(400).json({ message: "bookingId is required" });
+    }
+
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId, userId: req.userId },
+    });
+
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    if (booking.status !== "accepted") {
+      return res.status(400).json({
+        message: "Cash selection allowed only after booking is accepted",
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({ message: "Booking is already paid" });
+    }
+
+    booking.paymentMethod = "cash";
+    booking.paymentStatus = "unpaid";
+    booking.paymentAmount = booking.grandTotal;
+    booking.paymentRef = null;
+    booking.paidAt = null;
+
+    await booking.save();
+
+    return res.status(200).json({
+      message: "Cash on pickup selected",
+      booking,
+    });
+  } catch (err) {
+    next(err);
   }
 };
