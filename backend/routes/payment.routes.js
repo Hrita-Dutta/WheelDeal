@@ -12,10 +12,6 @@ router.post(
   isAuth,
   paymentController.verifyKhaltiPaymentForBooking,
 );
-router.post(
-  "/booking/cash",
-  isAuth,
-  paymentController.setCashOnPickupForBooking,
-);
+// router.post("/cash", isAuth, paymentController.setCashOnPickupForBooking);
 
 module.exports = router;

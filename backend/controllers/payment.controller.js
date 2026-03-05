@@ -160,47 +160,47 @@ exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
   }
 };
 
-// Cash on pickup
-exports.setCashOnPickupForBooking = async (req, res, next) => {
-  try {
-    if (req.role !== "customer") {
-      return res.status(403).json({ message: "Only customers can do this" });
-    }
+// // Cash on pickup
+// exports.setCashOnPickupForBooking = async (req, res, next) => {
+//   try {
+//     if (req.role !== "customer") {
+//       return res.status(403).json({ message: "Only customers can do this" });
+//     }
 
-    const { bookingId } = req.body;
-    if (!bookingId) {
-      return res.status(400).json({ message: "bookingId is required" });
-    }
+//     const { bookingId } = req.body;
+//     if (!bookingId) {
+//       return res.status(400).json({ message: "bookingId is required" });
+//     }
 
-    const booking = await db.Booking.findOne({
-      where: { id: bookingId, userId: req.userId },
-    });
+//     const booking = await db.Booking.findOne({
+//       where: { id: bookingId, userId: req.userId },
+//     });
 
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+//     if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-    if (booking.status !== "accepted") {
-      return res.status(400).json({
-        message: "Cash selection allowed only after booking is accepted",
-      });
-    }
+//     if (booking.status !== "accepted") {
+//       return res.status(400).json({
+//         message: "Cash selection allowed only after booking is accepted",
+//       });
+//     }
 
-    if (booking.paymentStatus === "paid") {
-      return res.status(400).json({ message: "Booking is already paid" });
-    }
+//     if (booking.paymentStatus === "paid") {
+//       return res.status(400).json({ message: "Booking is already paid" });
+//     }
 
-    booking.paymentMethod = "cash";
-    booking.paymentStatus = "unpaid";
-    booking.paymentAmount = booking.grandTotal;
-    booking.paymentRef = null;
-    booking.paidAt = null;
+//     booking.paymentMethod = "cash";
+//     booking.paymentStatus = "unpaid";
+//     booking.paymentAmount = booking.grandTotal;
+//     booking.paymentRef = null;
+//     booking.paidAt = null;
 
-    await booking.save();
+//     await booking.save();
 
-    return res.status(200).json({
-      message: "Cash on pickup selected",
-      booking,
-    });
-  } catch (err) {
-    next(err);
-  }
-};
+//     return res.status(200).json({
+//       message: "Cash on pickup selected",
+//       booking,
+//     });
+//   } catch (err) {
+//     next(err);
+//   }
+// };
