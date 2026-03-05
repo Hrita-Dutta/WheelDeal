@@ -9,8 +9,8 @@ export default function KhaltiReturn() {
   const [params] = useSearchParams();
 
   const bookingId = params.get("bookingId");
-  const pidx = params.get("pidx");
-  const status = params.get("status");
+  const pidx = params.get("pidx"); // optional
+  const statusFromUrl = params.get("status"); // optional
 
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState("");
@@ -27,38 +27,56 @@ export default function KhaltiReturn() {
 
       if (!token) {
         setMsg(
-          "You are logged out. Please login and open bookings to verify payment.",
+          "You are logged out. Please login and verify from booking details.",
         );
         setLoading(false);
+
+        // after a moment, send them to login
+        setTimeout(() => nav("/login", { replace: true }), 1500);
         return;
       }
 
       try {
         const res = await axios.post(
           `${API_BASE}/payments/khalti/verify`,
-          { bookingId, pidx }, // pidx optional but helpful
+          { bookingId, pidx: pidx || undefined },
           { headers: { Authorization: `Bearer ${token}` } },
         );
 
         const paymentStatus = String(
           res.data?.paymentStatus || "",
         ).toLowerCase();
-        const khaltiStatus = res.data?.khaltiStatus;
+        const khaltiStatus = String(
+          res.data?.khaltiStatus || statusFromUrl || "",
+        ).trim();
 
         if (paymentStatus === "paid") {
-          setMsg("Payment successful! Redirecting to your bookings...");
-          setTimeout(() => nav("/bookings", { replace: true }), 1200);
-        } else if (paymentStatus === "initiated") {
-          setMsg(
-            `⏳ Payment not completed yet (Khalti: ${khaltiStatus || status || "Initiated"}). You can try again from bookings.`,
+          setMsg("✅ Payment successful! Redirecting to booking details...");
+          setTimeout(
+            () => nav(`/bookings/${bookingId}`, { replace: true }),
+            1200,
           );
-          setTimeout(() => nav("/bookings", { replace: true }), 2000);
-        } else {
-          setMsg(
-            `Payment failed/canceled/expired (Khalti: ${khaltiStatus || status || "Failed"}). Redirecting to bookings...`,
-          );
-          setTimeout(() => nav("/bookings", { replace: true }), 2000);
+          return;
         }
+
+        if (paymentStatus === "initiated" || paymentStatus === "unpaid") {
+          setMsg(
+            `⏳ Payment not completed yet (Khalti: ${khaltiStatus || "Initiated"}). Redirecting to booking details...`,
+          );
+          setTimeout(
+            () => nav(`/bookings/${bookingId}`, { replace: true }),
+            2000,
+          );
+          return;
+        }
+
+        setMsg(
+          `❌ Payment failed/canceled/expired (Khalti: ${khaltiStatus || "Failed"}). Redirecting to booking details...`,
+        );
+        setTimeout(
+          () => nav(`/bookings/${bookingId}`, { replace: true }),
+          2000,
+        );
       } catch (err) {
         setMsg(
           err.response?.data?.message || err.message || "Verification failed",
@@ -69,7 +87,7 @@ export default function KhaltiReturn() {
     };
 
     run();
-  }, [bookingId, pidx, status, nav]);
+  }, [bookingId, pidx, statusFromUrl, nav]);
 
   return (
     <div className="min-h-screen bg-slate-50 grid place-items-center px-4">
@@ -83,8 +101,18 @@ export default function KhaltiReturn() {
         <div className="mt-4 text-xs text-slate-400">
           Booking ID: {bookingId || "—"} <br />
           pidx: {pidx || "—"} <br />
-          Khalti status (from return url): {status || "—"}
+          Khalti status (from return url): {statusFromUrl || "—"}
         </div>
+
+        {bookingId && (
+          <button
+            type="button"
+            onClick={() => nav(`/bookings/${bookingId}`)}
+            className="mt-5 w-full rounded-xl bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+          >
+            Go to Booking Details
+          </button>
+        )}
       </div>
     </div>
   );

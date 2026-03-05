@@ -20,6 +20,7 @@ const prettyDriverOption = (value) => {
     .toLowerCase();
   if (!v) return "Without Driver";
   if (v === "with_driver") return "With Driver";
+  if (v === "without_driver") return "Without Driver";
   if (v === "self_drive") return "Self Drive";
   return prettyText(v);
 };
@@ -67,8 +68,9 @@ const BookingDetails = () => {
 
   const isAccepted = statusLower === "accepted";
   const isPaid = paymentStatusLower === "paid";
-  const showPayNow = isAccepted && !isPaid && paymentMethodLower === "online";
+
   const showCashInfo = isAccepted && !isPaid && paymentMethodLower === "cash";
+  const showPayNow = isAccepted && !isPaid && paymentMethodLower === "online";
 
   const total = useMemo(() => {
     return Number(booking?.grandTotal ?? booking?.subtotal ?? 0) || 0;
@@ -76,9 +78,9 @@ const BookingDetails = () => {
 
   const handleCashOnPickup = async () => {
     try {
-      await axios.post(
-        `${API_BASE}/payments/cash`,
-        { bookingId: booking.id },
+      await axios.patch(
+        `${API_BASE}/bookings/${booking.id}/payment-method`,
+        { paymentMethod: "cash" },
         { headers: { Authorization: `Bearer ${token}` } },
       );
       await fetchBooking();
@@ -89,6 +91,13 @@ const BookingDetails = () => {
 
   const handlePayWithKhalti = async () => {
     try {
+      // Optional: if want to force method online before initiate:
+      // await axios.patch(
+      //   `${API_BASE}/bookings/${booking.id}/payment-method`,
+      //   { paymentMethod: "online" },
+      //   { headers: { Authorization: `Bearer ${token}` } },
+      // );
+
       const res = await axios.post(
         `${API_BASE}/payments/khalti/initiate`,
         { bookingId: booking.id },
@@ -97,6 +106,7 @@ const BookingDetails = () => {
 
       const paymentUrl = res.data?.paymentUrl;
       if (!paymentUrl) return alert("Payment url not received");
+
       window.location.href = paymentUrl;
     } catch (err) {
       alert(err.response?.data?.message || err.message);
@@ -260,6 +270,7 @@ const BookingDetails = () => {
                 View Vehicle
               </button>
 
+              {/* If not accepted */}
               {!isAccepted && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
                   Payment actions will appear after the owner accepts the
@@ -267,6 +278,7 @@ const BookingDetails = () => {
                 </div>
               )}
 
+              {/* Accepted but unpaid */}
               {isAccepted && !isPaid && (
                 <>
                   <button
@@ -277,13 +289,39 @@ const BookingDetails = () => {
                     Select Cash on Pickup
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={handlePayWithKhalti}
-                    className="w-full rounded-xl bg-[#FF6D3A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#ff5b20]"
-                  >
-                    Pay with Khalti
-                  </button>
+                  {/* Pay Now only if online */}
+                  {showPayNow ? (
+                    <button
+                      type="button"
+                      onClick={handlePayWithKhalti}
+                      className="w-full rounded-xl bg-[#FF6D3A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#ff5b20]"
+                    >
+                      Pay Now (Khalti)
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        axios
+                          .patch(
+                            `${API_BASE}/bookings/${booking.id}/payment-method`,
+                            { paymentMethod: "online" },
+                            {
+                              headers: {
+                                Authorization: `Bearer ${token}`,
+                              },
+                            },
+                          )
+                          .then(fetchBooking)
+                          .catch((err) =>
+                            alert(err.response?.data?.message || err.message),
+                          )
+                      }
+                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold hover:bg-slate-50"
+                    >
+                      Select Online Payment
+                    </button>
+                  )}
 
                   {showCashInfo && (
                     <div className="text-xs text-slate-600">
@@ -293,13 +331,13 @@ const BookingDetails = () => {
 
                   {showPayNow && (
                     <div className="text-xs text-slate-600">
-                      Online selected. Click Pay with Khalti to continue.
+                      Online selected. Click Pay Now to continue.
                     </div>
                   )}
                 </>
               )}
 
-              {/* Invoice only if paid */}
+              {/* Paid invoice */}
               {isPaid && (
                 <button
                   type="button"

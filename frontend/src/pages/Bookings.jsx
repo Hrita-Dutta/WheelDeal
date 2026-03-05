@@ -17,7 +17,6 @@ const Bookings = () => {
 
   const isLoggedIn = !!token;
 
-  // For customer
   if (isLoggedIn && role && role !== "customer") {
     return <Navigate to="/unauthorized" replace />;
   }
@@ -76,7 +75,6 @@ const Bookings = () => {
 
   const handleCancel = async (bookingId) => {
     try {
-      // optimistic UI
       setBookings((prev) =>
         prev.map((b) =>
           b.id === bookingId ? { ...b, status: "cancelled" } : b,
@@ -113,8 +111,6 @@ const Bookings = () => {
 
   const handlePayWithKhalti = async (bookingId) => {
     try {
-      const token = localStorage.getItem("token");
-
       const res = await axios.post(
         `${API_BASE}/payments/khalti/initiate`,
         { bookingId },
@@ -136,23 +132,13 @@ const Bookings = () => {
 
   const handleCashOnPickup = async (bookingId) => {
     try {
-      const token = localStorage.getItem("token");
-
-      const res = await axios.post(
-        `${API_BASE}/payments/cash`,
-        { bookingId },
+      await axios.patch(
+        `${API_BASE}/bookings/${bookingId}/payment-method`,
+        { paymentMethod: "cash" },
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      const updated = res.data?.booking;
-
-      if (updated?.id) {
-        setBookings((prev) =>
-          prev.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)),
-        );
-      } else {
-        await refreshBookings();
-      }
+      await refreshBookings();
     } catch (err) {
       alert(err.response?.data?.message || err.message);
     }
@@ -175,6 +161,7 @@ const Bookings = () => {
               >
                 Log In
               </NavLink>
+
               <NavLink
                 to="/register"
                 className="px-6 py-3 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-100 transition"
@@ -211,7 +198,6 @@ const Bookings = () => {
           </div>
         )}
 
-        {/* Tabs */}
         <div className="flex gap-6 border-b border-slate-200 mb-6 ">
           {tabs.map((tab) => (
             <button
@@ -228,7 +214,6 @@ const Bookings = () => {
           ))}
         </div>
 
-        {/* List */}
         <div className="space-y-5 ">
           {filtered.map((b) => {
             const v = b.vehicle;
@@ -381,7 +366,6 @@ const Bookings = () => {
                       )}
                     </div>
 
-                    {/* Payment actions */}
                     {isAccepted && !isPaid && (
                       <div className="flex flex-wrap gap-2 md:justify-end">
                         <button
