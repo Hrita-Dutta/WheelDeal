@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
+import { FaCheckCircle, FaTimesCircle } from "react-icons/fa";
+import { FaClock } from "react-icons/fa6";
 
 const API_BASE = "http://localhost:8080/api";
 
@@ -13,7 +15,7 @@ export default function KhaltiReturn() {
   const statusFromUrl = params.get("status"); // optional
 
   const [loading, setLoading] = useState(true);
-  const [msg, setMsg] = useState("");
+  const [msg, setMsg] = useState(null);
 
   useEffect(() => {
     const run = async () => {
@@ -31,7 +33,6 @@ export default function KhaltiReturn() {
         );
         setLoading(false);
 
-        // after a moment, send them to login
         setTimeout(() => nav("/login", { replace: true }), 1500);
         return;
       }
@@ -46,12 +47,19 @@ export default function KhaltiReturn() {
         const paymentStatus = String(
           res.data?.paymentStatus || "",
         ).toLowerCase();
+
         const khaltiStatus = String(
           res.data?.khaltiStatus || statusFromUrl || "",
         ).trim();
 
         if (paymentStatus === "paid") {
-          setMsg("✅ Payment successful! Redirecting to booking details...");
+          setMsg(
+            <>
+              <FaCheckCircle className="inline mr-2 text-green-500" />
+              Payment successful! Redirecting to booking details...
+            </>,
+          );
+
           setTimeout(
             () => nav(`/bookings/${bookingId}`, { replace: true }),
             1200,
@@ -61,8 +69,13 @@ export default function KhaltiReturn() {
 
         if (paymentStatus === "initiated" || paymentStatus === "unpaid") {
           setMsg(
-            `⏳ Payment not completed yet (Khalti: ${khaltiStatus || "Initiated"}). Redirecting to booking details...`,
+            <>
+              <FaClock className="inline mr-2 text-yellow-500" />
+              Payment not completed yet (Khalti: {khaltiStatus || "Initiated"}).
+              Redirecting to booking details...
+            </>,
           );
+
           setTimeout(
             () => nav(`/bookings/${bookingId}`, { replace: true }),
             2000,
@@ -71,8 +84,13 @@ export default function KhaltiReturn() {
         }
 
         setMsg(
-          `❌ Payment failed/canceled/expired (Khalti: ${khaltiStatus || "Failed"}). Redirecting to booking details...`,
+          <>
+            <FaTimesCircle className="inline mr-2 text-red-500" />
+            Payment failed/canceled/expired (Khalti: {khaltiStatus || "Failed"}
+            ). Redirecting to booking details...
+          </>,
         );
+
         setTimeout(
           () => nav(`/bookings/${bookingId}`, { replace: true }),
           2000,
