@@ -19,6 +19,7 @@ function prettyDriverOption(value) {
     .toLowerCase();
   if (!v) return "Without Driver";
   if (v === "with_driver") return "With Driver";
+  if (v === "without_driver") return "Without Driver";
   if (v === "self_drive") return "Self Drive";
   return prettyText(v);
 }

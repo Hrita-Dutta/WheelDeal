@@ -1,25 +1,30 @@
 const axios = require("axios");
 const db = require("../models");
 
-// TEST: https://a.khalti.com/api/v2/epayment
-// LIVE: https://khalti.com/api/v2/epayment
+// TEST
+// https://dev.khalti.com/api/v2
+//
+// LIVE
+// https://khalti.com/api/v2
 const KHALTI_BASE_URL =
-  process.env.KHALTI_BASE_URL || "https://a.khalti.com/api/v2/epayment";
+  process.env.KHALTI_BASE_URL || "https://dev.khalti.com/api/v2";
 
 const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:5173";
 
 function khaltiHeaders() {
   const secret = process.env.KHALTI_SECRET_KEY;
+
   if (!secret) {
     throw new Error("KHALTI_SECRET_KEY is missing in .env");
   }
+
   return {
     Authorization: `key ${secret}`,
     "Content-Type": "application/json",
   };
 }
 
-// Initiate (creates pidx + payment_url)
+// Initiate Khalti payment
 exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
   try {
     if (req.role !== "customer") {
@@ -27,15 +32,19 @@ exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
     }
 
     const { bookingId } = req.body;
-    if (!bookingId)
+
+    if (!bookingId) {
       return res.status(400).json({ message: "bookingId is required" });
+    }
 
     const booking = await db.Booking.findOne({
       where: { id: bookingId, userId: req.userId },
     });
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-    // Pay only after owner accepted
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
     if (booking.status !== "accepted") {
       return res
         .status(400)
@@ -53,6 +62,7 @@ exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
     }
 
     const amountPaisa = Math.round(Number(booking.grandTotal) * 100);
+
     if (!amountPaisa || amountPaisa < 1000) {
       return res
         .status(400)
@@ -68,12 +78,13 @@ exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
     };
 
     const khaltiRes = await axios.post(
-      `${KHALTI_BASE_URL}/initiate/`,
+      `${KHALTI_BASE_URL}/epayment/initiate/`,
       payload,
       { headers: khaltiHeaders() },
     );
 
     const { pidx, payment_url } = khaltiRes.data || {};
+
     if (!pidx || !payment_url) {
       return res
         .status(500)
@@ -91,11 +102,12 @@ exports.initiateKhaltiPaymentForBooking = async (req, res, next) => {
       paymentUrl: payment_url,
     });
   } catch (err) {
+    console.log("Khalti initiate error:", err.response?.data || err.message);
     return next(err);
   }
 };
 
-// Verify
+// Verify Khalti payment
 exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
   try {
     if (req.role !== "customer") {
@@ -105,15 +117,21 @@ exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
     }
 
     const { bookingId, pidx: pidxFromClient } = req.body;
-    if (!bookingId)
+
+    if (!bookingId) {
       return res.status(400).json({ message: "bookingId is required" });
+    }
 
     const booking = await db.Booking.findOne({
       where: { id: bookingId, userId: req.userId },
     });
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
 
     const pidx = pidxFromClient || booking.paymentRef;
+
     if (!pidx) {
       return res
         .status(400)
@@ -133,6 +151,12 @@ exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
 
     const data = lookupRes.data || {};
     const status = data.status;
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({
+        message: "Paid bookings cannot be cancelled",
+      });
+    }
 
     if (status === "Completed") {
       booking.paymentStatus = "paid";
@@ -156,51 +180,10 @@ exports.verifyKhaltiPaymentForBooking = async (req, res, next) => {
       khalti: data,
     });
   } catch (err) {
+    console.log("Khalti verify error status:", err.response?.status);
+    console.log("Khalti verify error data:", err.response?.data);
+    console.log("Khalti verify URL:", `${KHALTI_BASE_URL}/epayment/lookup/`);
+
     return next(err);
   }
 };
-
-// // Cash on pickup
-// exports.setCashOnPickupForBooking = async (req, res, next) => {
-//   try {
-//     if (req.role !== "customer") {
-//       return res.status(403).json({ message: "Only customers can do this" });
-//     }
-
-//     const { bookingId } = req.body;
-//     if (!bookingId) {
-//       return res.status(400).json({ message: "bookingId is required" });
-//     }
-
-//     const booking = await db.Booking.findOne({
-//       where: { id: bookingId, userId: req.userId },
-//     });
-
-//     if (!booking) return res.status(404).json({ message: "Booking not found" });
-
-//     if (booking.status !== "accepted") {
-//       return res.status(400).json({
-//         message: "Cash selection allowed only after booking is accepted",
-//       });
-//     }
-
-//     if (booking.paymentStatus === "paid") {
-//       return res.status(400).json({ message: "Booking is already paid" });
-//     }
-
-//     booking.paymentMethod = "cash";
-//     booking.paymentStatus = "unpaid";
-//     booking.paymentAmount = booking.grandTotal;
-//     booking.paymentRef = null;
-//     booking.paidAt = null;
-
-//     await booking.save();
-
-//     return res.status(200).json({
-//       message: "Cash on pickup selected",
-//       booking,
-//     });
-//   } catch (err) {
-//     next(err);
-//   }
-// };
