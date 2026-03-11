@@ -8,6 +8,7 @@ exports.getAllVehicles = async (req, res, next) => {
 
     const where = {
       availabilityStatus: "available",
+      approvalStatus: "approved",
     };
 
     // City
@@ -82,7 +83,11 @@ exports.getVehicleByIdPublic = async (req, res, next) => {
   try {
     const { id } = req.params;
 
-    const vehicle = await db.Vehicle.findByPk(id, {
+    const vehicle = await db.Vehicle.findOne({
+      where: {
+        id,
+        approvalStatus: "approved",
+      },
       include: [
         {
           model: db.User,
