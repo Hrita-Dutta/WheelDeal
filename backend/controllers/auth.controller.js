@@ -4,8 +4,8 @@ const db = require("../models");
 
 const {
   generateAccessToken,
-  generateRefreshToken,
-  verifyRefreshToken,
+  // generateRefreshToken,
+  // verifyRefreshToken,
 } = require("../services/token.service");
 
 // Register Logic
@@ -89,15 +89,15 @@ exports.login = async (req, res, next) => {
     };
 
     const accessToken = generateAccessToken(payload);
-    const refreshToken = generateRefreshToken(payload);
+    // const refreshToken = generateRefreshToken(payload);
 
-    // Send refresh token as HTTP-only cookie
-    res.cookie("refreshToken", refreshToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    // // Send refresh token as HTTP-only cookie
+    // res.cookie("refreshToken", refreshToken, {
+    //   httpOnly: true,
+    //   secure: process.env.NODE_ENV === "production",
+    //   sameSite: "strict",
+    //   maxAge: 7 * 24 * 60 * 60 * 1000,
+    // });
 
     // Send access token + user info
     return res.status(200).json({
@@ -116,17 +116,17 @@ exports.login = async (req, res, next) => {
   }
 };
 
-// refresh token logic
-exports.refreshToken = (req, res) => {
-  const token = req.cookies.refreshToken;
+// // refresh token logic
+// exports.refreshToken = (req, res) => {
+//   const token = req.cookies.refreshToken;
 
-  if (!token) return res.status(401).json({ message: "Refresh token missing" });
+//   if (!token) return res.status(401).json({ message: "Refresh token missing" });
 
-  try {
-    const decodedToken = verifyRefreshToken(token); // call service
-    const newAccessToken = generateAccessToken(decodedToken);
-    res.status(200).json({ token: newAccessToken });
-  } catch (err) {
-    res.status(403).json({ message: err.message });
-  }
-};
+//   try {
+//     const decodedToken = verifyRefreshToken(token); // call service
+//     const newAccessToken = generateAccessToken(decodedToken);
+//     res.status(200).json({ token: newAccessToken });
+//   } catch (err) {
+//     res.status(403).json({ message: err.message });
+//   }
+// };
