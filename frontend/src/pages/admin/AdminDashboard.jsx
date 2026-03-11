@@ -261,7 +261,7 @@ const AdminDashboard = () => {
           </h2>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[750px]">
+            <table className="w-full min-w-188">
               <thead>
                 <tr className="text-left text-sm text-slate-500 border-b">
                   <th className="pb-3 font-medium">Name</th>
