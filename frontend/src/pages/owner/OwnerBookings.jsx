@@ -17,7 +17,7 @@ const OwnerBookings = () => {
   const [query, setQuery] = useState("");
   const [actionLoadingId, setActionLoadingId] = useState(null);
 
-  // pagination
+  // Pagination
   const [currentPage, setCurrentPage] = useState(1);
   const bookingsPerPage = 10;
 
@@ -130,7 +130,7 @@ const OwnerBookings = () => {
       (b) => normalizeStatus(b.status) === "pending",
     ).length;
 
-    const accepted = bookings.filter(
+    const activeTrips = bookings.filter(
       (b) => normalizeStatus(b.status) === "accepted",
     ).length;
 
@@ -142,15 +142,13 @@ const OwnerBookings = () => {
       .filter((b) => String(b.paymentStatus || "").toLowerCase() === "paid")
       .reduce((sum, b) => sum + Number(b.grandTotal || 0), 0);
 
-    return { pending, accepted, completed, revenue };
+    return { pending, activeTrips, completed, revenue };
   }, [bookings]);
 
-  // reset page when filter/search changes
   useEffect(() => {
     setCurrentPage(1);
   }, [query, activeTab]);
 
-  // pagination calculations
   const totalPages = Math.ceil(filteredBookings.length / bookingsPerPage);
   const indexOfLast = currentPage * bookingsPerPage;
   const indexOfFirst = indexOfLast - bookingsPerPage;
@@ -237,6 +235,7 @@ const OwnerBookings = () => {
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="max-w-7xl mx-auto px-4 py-8">
+        {/* Header */}
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <h1 className="text-3xl font-bold text-[#1E3A5F]">
@@ -247,6 +246,7 @@ const OwnerBookings = () => {
             </p>
           </div>
 
+          {/* Search */}
           <div className="w-full lg:w-96">
             <input
               value={query}
@@ -260,7 +260,7 @@ const OwnerBookings = () => {
         {/* Summary cards */}
         <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <StatCard label="Pending Requests" value={stats.pending} />
-          <StatCard label="Accepted Trips" value={stats.accepted} />
+          <StatCard label="Active Trips" value={stats.activeTrips} />
           <StatCard label="Completed Trips" value={stats.completed} />
           <StatCard
             label="Revenue"
@@ -287,7 +287,7 @@ const OwnerBookings = () => {
         </div>
 
         {/* Desktop table */}
-        <div className="mt-6 hidden lg:block rounded-2xl border border-slate-200 bg-white p-6 overflow-x-auto">
+        <div className="mt-6 hidden lg:block rounded-2xl border border-slate-200 bg-white p-6 overflow-x-auto max-w-full">
           <div className="mb-4 text-sm font-semibold text-[#1E3A5F]">
             {filteredBookings.length} request(s)
           </div>
@@ -333,9 +333,13 @@ const OwnerBookings = () => {
                     <td className="py-4 font-semibold text-slate-800">
                       #{b.id}
                     </td>
+
                     <td className="py-4 text-slate-700">{customerName}</td>
+
                     <td className="py-4 text-slate-700">{vehicleTitle}</td>
+
                     <td className="py-4 text-slate-700">{b.startDate}</td>
+
                     <td className="py-4 text-slate-700">{b.endDate}</td>
 
                     <td className="py-4">
