@@ -1,6 +1,19 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useSelector } from "react-redux";
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+  Legend,
+} from "recharts";
 
 const AdminDashboard = () => {
   const tokenFromRedux = useSelector((state) => state.auth.token);
@@ -23,6 +36,8 @@ const AdminDashboard = () => {
     },
     recentUsers: [],
     recentBookings: [],
+    bookingTrend: [],
+    vehicleApprovalData: [],
   });
 
   const [loading, setLoading] = useState(false);
@@ -155,9 +170,10 @@ const AdminDashboard = () => {
     }
   };
 
+  const PIE_COLORS = ["#22c55e", "#f59e0b", "#ef4444"];
+
   return (
     <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-      {/* Header */}
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-slate-800">
           Dashboard Overview
@@ -167,7 +183,6 @@ const AdminDashboard = () => {
         </p>
       </div>
 
-      {/* Loading / Error */}
       {loading && (
         <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200 mb-6 text-slate-600">
           Loading dashboard...
@@ -253,6 +268,87 @@ const AdminDashboard = () => {
         </div>
       </div>
 
+      {/* Graphs */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
+        <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="mb-4">
+            <h2 className="text-xl font-bold text-slate-800">
+              Monthly Booking Trend
+            </h2>
+            <p className="text-sm text-slate-500">
+              Booking growth over recent months
+            </p>
+          </div>
+
+          <div className="h-[320px]">
+            {dashboard.bookingTrend?.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={dashboard.bookingTrend}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                  <XAxis dataKey="month" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip formatter={(value) => [value, "Bookings"]} />
+                  <Line
+                    type="monotone"
+                    dataKey="bookings"
+                    stroke="#f97316"
+                    strokeWidth={3}
+                    dot={{ r: 4 }}
+                    activeDot={{ r: 6 }}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-slate-500">
+                No booking trend data available
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+          <div className="mb-4">
+            <h2 className="text-xl font-bold text-slate-800">
+              Vehicle Approval Status
+            </h2>
+            <p className="text-sm text-slate-500">
+              Approved, pending, and rejected vehicles
+            </p>
+          </div>
+
+          <div className="h-[320px]">
+            {dashboard.vehicleApprovalData?.some((item) => item.value > 0) ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={dashboard.vehicleApprovalData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={95}
+                    paddingAngle={4}
+                    dataKey="value"
+                  >
+                    {dashboard.vehicleApprovalData.map((entry, index) => (
+                      <Cell
+                        key={`cell-${index}`}
+                        fill={PIE_COLORS[index % PIE_COLORS.length]}
+                      />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-sm text-slate-500">
+                No vehicle approval data available
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Recent Users + Recent Bookings */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
@@ -261,7 +357,7 @@ const AdminDashboard = () => {
           </h2>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-188">
+            <table className="w-full min-w-[750px]">
               <thead>
                 <tr className="text-left text-sm text-slate-500 border-b">
                   <th className="pb-3 font-medium">Name</th>
