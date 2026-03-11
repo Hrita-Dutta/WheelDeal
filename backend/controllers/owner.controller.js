@@ -238,3 +238,122 @@ exports.updateBookingStatus = async (req, res, next) => {
     next(err);
   }
 };
+
+// Dashboard
+exports.getOwnerDashboard = async (req, res, next) => {
+  try {
+    const ownerId = req.userId;
+
+    const vehicles = await db.Vehicle.findAll({
+      where: { ownerId },
+      order: [["createdAt", "DESC"]],
+    });
+
+    const totalVehicles = vehicles.length;
+    const availableVehicles = vehicles.filter(
+      (v) => v.availabilityStatus === "available",
+    ).length;
+    const unavailableVehicles = vehicles.filter(
+      (v) => v.availabilityStatus === "unavailable",
+    ).length;
+
+    const bookings = await db.Booking.findAll({
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId },
+          required: true,
+        },
+        {
+          model: db.User,
+          as: "customer",
+          attributes: ["id", "firstName", "lastName", "email", "phone"],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    const totalBookings = bookings.length;
+    const pendingBookings = bookings.filter(
+      (b) => b.status === "pending",
+    ).length;
+    const acceptedBookings = bookings.filter(
+      (b) => b.status === "accepted",
+    ).length;
+    const activeBookings = bookings.filter(
+      (b) => b.status === "accepted",
+    ).length;
+    const completedTrips = bookings.filter(
+      (b) => b.status === "completed",
+    ).length;
+    const cancelledBookings = bookings.filter(
+      (b) => b.status === "cancelled",
+    ).length;
+    const rejectedBookings = bookings.filter(
+      (b) => b.status === "rejected",
+    ).length;
+
+    const totalRevenue = bookings
+      .filter((b) => b.paymentStatus === "paid")
+      .reduce((sum, b) => sum + Number(b.grandTotal || 0), 0);
+
+    const recentBookings = bookings.slice(0, 5).map((b) => ({
+      id: b.id,
+      startDate: b.startDate,
+      endDate: b.endDate,
+      status: b.status,
+      paymentStatus: b.paymentStatus,
+      grandTotal: b.grandTotal,
+      createdAt: b.createdAt,
+      vehicle: b.vehicle
+        ? {
+            id: b.vehicle.id,
+            title: b.vehicle.title,
+            imageUrl: b.vehicle.imageUrl,
+            plateNumber: b.vehicle.plateNumber,
+          }
+        : null,
+      customer: b.customer
+        ? {
+            id: b.customer.id,
+            firstName: b.customer.firstName,
+            lastName: b.customer.lastName,
+            email: b.customer.email,
+            phone: b.customer.phone,
+          }
+        : null,
+    }));
+
+    const recentVehicles = vehicles.slice(0, 5).map((v) => ({
+      id: v.id,
+      title: v.title,
+      imageUrl: v.imageUrl,
+      plateNumber: v.plateNumber,
+      vehicleType: v.vehicleType,
+      dailyRate: v.dailyRate,
+      availabilityStatus: v.availabilityStatus,
+      createdAt: v.createdAt,
+    }));
+
+    return res.status(200).json({
+      stats: {
+        totalVehicles,
+        availableVehicles,
+        unavailableVehicles,
+        totalBookings,
+        pendingBookings,
+        acceptedBookings,
+        activeBookings,
+        completedTrips,
+        cancelledBookings,
+        rejectedBookings,
+        totalRevenue,
+      },
+      recentBookings,
+      recentVehicles,
+    });
+  } catch (err) {
+    next(err);
+  }
+};

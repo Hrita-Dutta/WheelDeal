@@ -19,5 +19,11 @@ router.patch(
   isAuth,
   bookingController.updatePaymentMethod,
 );
+router.patch(
+  "/:id/confirm-cash",
+  isAuth,
+  bookingController.confirmCashReceived,
+);
+router.patch("/:id/complete", isAuth, bookingController.completeBooking);
 
 module.exports = router;

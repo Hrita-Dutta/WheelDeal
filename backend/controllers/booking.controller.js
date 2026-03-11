@@ -424,3 +424,113 @@ exports.getBookingById = async (req, res, next) => {
     next(err);
   }
 };
+
+// Cash received
+exports.confirmCashReceived = async (req, res, next) => {
+  try {
+    if (req.role !== "owner") {
+      return res
+        .status(403)
+        .json({ message: "Only owners can confirm cash payment" });
+    }
+
+    const bookingId = req.params.id;
+
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId },
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId: req.userId },
+        },
+      ],
+    });
+
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    if (booking.status !== "accepted") {
+      return res.status(400).json({
+        message: "Cash can be confirmed only after booking is accepted",
+      });
+    }
+
+    if (booking.paymentMethod !== "cash") {
+      return res.status(400).json({
+        message: "This booking is not using cash payment",
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({
+        message: "Cash payment already confirmed",
+      });
+    }
+
+    booking.paymentStatus = "paid";
+    booking.paidAt = new Date();
+    booking.paymentAmount = booking.grandTotal;
+
+    await booking.save();
+
+    return res.status(200).json({
+      message: "Cash payment confirmed successfully",
+      booking,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Complete booking
+exports.completeBooking = async (req, res, next) => {
+  try {
+    if (req.role !== "owner") {
+      return res
+        .status(403)
+        .json({ message: "Only owners can complete bookings" });
+    }
+
+    const bookingId = req.params.id;
+
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId },
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId: req.userId },
+        },
+      ],
+    });
+
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    if (booking.status !== "accepted") {
+      return res.status(400).json({
+        message: "Only accepted bookings can be marked as completed",
+      });
+    }
+
+    if (booking.paymentStatus !== "paid") {
+      return res.status(400).json({
+        message: "Booking must be paid before marking trip as completed",
+      });
+    }
+
+    booking.status = "completed";
+
+    await booking.save();
+
+    return res.status(200).json({
+      message: "Trip marked as completed successfully",
+      booking,
+    });
+  } catch (err) {
+    next(err);
+  }
+};

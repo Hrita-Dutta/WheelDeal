@@ -1,4 +1,3 @@
-// models/Vehicle.js
 module.exports = (sequelize, DataTypes) => {
   const Vehicle = sequelize.define("vehicle", {
     title: { type: DataTypes.STRING, allowNull: false }, // "Toyota Fortuner 2022"
@@ -55,6 +54,12 @@ module.exports = (sequelize, DataTypes) => {
     availabilityStatus: {
       type: DataTypes.ENUM("available", "unavailable"),
       defaultValue: "available",
+    },
+
+    approvalStatus: {
+      type: DataTypes.ENUM("pending", "approved", "rejected"),
+      allowNull: false,
+      defaultValue: "pending",
     },
 
     // Foreign Key

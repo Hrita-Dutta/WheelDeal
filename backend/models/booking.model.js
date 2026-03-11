@@ -1,5 +1,3 @@
-// models/Booking.js
-
 module.exports = (sequelize, DataTypes) => {
   const Booking = sequelize.define(
     "booking",

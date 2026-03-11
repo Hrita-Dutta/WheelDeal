@@ -3,6 +3,9 @@ const isAuth = require("../middlewares/isAuth.js");
 const ownerController = require("../controllers/owner.controller.js");
 const isOwner = require("../middlewares/isOwner.js");
 
+// Dashboard
+router.get("/dashboard", isAuth, isOwner, ownerController.getOwnerDashboard);
+
 // Create
 router.post("/vehicles", isAuth, isOwner, ownerController.addVehicle);
 
