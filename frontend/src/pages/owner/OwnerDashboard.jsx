@@ -211,7 +211,7 @@ const OwnerDashboard = () => {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px]">
+            <table className="w-full min-w-175">
               <thead>
                 <tr className="text-left text-sm text-slate-500 border-b">
                   <th className="pb-3 font-medium">Customer</th>
@@ -292,7 +292,7 @@ const OwnerDashboard = () => {
             </span>
           </div>
 
-          <div className="h-[320px]">
+          <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={bookingAnalytics} barCategoryGap={30}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -319,7 +319,7 @@ const OwnerDashboard = () => {
             </h2>
           </div>
 
-          <div className="h-[320px]">
+          <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie

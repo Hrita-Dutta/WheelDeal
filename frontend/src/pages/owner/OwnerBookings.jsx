@@ -292,7 +292,7 @@ const OwnerBookings = () => {
             {filteredBookings.length} request(s)
           </div>
 
-          <table className="w-full min-w-[1100px]">
+          <table className="w-full min-w-275">
             <thead>
               <tr className="border-b text-left text-xs font-semibold text-slate-500">
                 <th className="pb-3">ID</th>
