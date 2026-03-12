@@ -1,5 +1,5 @@
-// controllers/owner.controller.js
 const db = require("../models");
+const bcrypt = require("bcrypt");
 
 // ADD Vehicle
 exports.addVehicle = async (req, res, next) => {
@@ -456,6 +456,68 @@ exports.updateOwnerProfile = async (req, res, next) => {
         createdAt: owner.createdAt,
         updatedAt: owner.updatedAt,
       },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Change owner password
+exports.changeOwnerPassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        message:
+          "Current password, new password, and confirm password are required",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        message: "New password and confirm password do not match",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        message: "New password must be at least 6 characters",
+      });
+    }
+
+    const owner = await db.User.findOne({
+      where: {
+        id: req.userId,
+        role: "owner",
+      },
+    });
+
+    if (!owner) {
+      return res.status(404).json({ message: "Owner not found" });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, owner.password);
+
+    if (!isMatch) {
+      return res.status(400).json({ message: "Current password is incorrect" });
+    }
+
+    const sameAsOld = await bcrypt.compare(newPassword, owner.password);
+    if (sameAsOld) {
+      return res.status(400).json({
+        message: "New password cannot be the same as current password",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await owner.update({
+      password: hashedPassword,
+    });
+
+    return res.status(200).json({
+      message: "Password changed successfully",
     });
   } catch (err) {
     next(err);

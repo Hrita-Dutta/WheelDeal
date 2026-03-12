@@ -7,6 +7,14 @@ const isOwner = require("../middlewares/isOwner.js");
 router.get("/profile", isAuth, isOwner, ownerController.getOwnerProfile);
 router.put("/profile", isAuth, isOwner, ownerController.updateOwnerProfile);
 
+// Profile change password
+router.put(
+  "/change-password",
+  isAuth,
+  isOwner,
+  ownerController.changeOwnerPassword,
+);
+
 // Dashboard
 router.get("/dashboard", isAuth, isOwner, ownerController.getOwnerDashboard);
 
