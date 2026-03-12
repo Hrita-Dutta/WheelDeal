@@ -357,3 +357,107 @@ exports.getOwnerDashboard = async (req, res, next) => {
     next(err);
   }
 };
+
+// Get owner profile
+exports.getOwnerProfile = async (req, res, next) => {
+  try {
+    const owner = await db.User.findOne({
+      where: {
+        id: req.userId,
+        role: "owner",
+      },
+      attributes: [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "phone",
+        "role",
+        "licenseNumber",
+        "address",
+        "status",
+        "createdAt",
+        "updatedAt",
+      ],
+    });
+
+    if (!owner) {
+      return res.status(404).json({ message: "Owner not found" });
+    }
+
+    return res.status(200).json({ owner });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Update owner profile
+exports.updateOwnerProfile = async (req, res, next) => {
+  try {
+    const owner = await db.User.findOne({
+      where: {
+        id: req.userId,
+        role: "owner",
+      },
+    });
+
+    if (!owner) {
+      return res.status(404).json({ message: "Owner not found" });
+    }
+
+    const { firstName, lastName, email, phone, licenseNumber, address } =
+      req.body;
+
+    // Check email uniqueness if changed
+    if (email && email !== owner.email) {
+      const existingEmail = await db.User.findOne({
+        where: { email },
+      });
+
+      if (existingEmail) {
+        return res.status(400).json({ message: "Email already in use" });
+      }
+    }
+
+    // Check license uniqueness if changed
+    if (licenseNumber && licenseNumber !== owner.licenseNumber) {
+      const existingLicense = await db.User.findOne({
+        where: { licenseNumber },
+      });
+
+      if (existingLicense) {
+        return res
+          .status(400)
+          .json({ message: "License number already in use" });
+      }
+    }
+
+    await owner.update({
+      firstName: firstName ?? owner.firstName,
+      lastName: lastName ?? owner.lastName,
+      email: email ?? owner.email,
+      phone: phone ?? owner.phone,
+      licenseNumber: licenseNumber ?? owner.licenseNumber,
+      address: address ?? owner.address,
+    });
+
+    return res.status(200).json({
+      message: "Profile updated successfully",
+      owner: {
+        id: owner.id,
+        firstName: owner.firstName,
+        lastName: owner.lastName,
+        email: owner.email,
+        phone: owner.phone,
+        role: owner.role,
+        licenseNumber: owner.licenseNumber,
+        address: owner.address,
+        status: owner.status,
+        createdAt: owner.createdAt,
+        updatedAt: owner.updatedAt,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
