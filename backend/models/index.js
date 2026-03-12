@@ -9,8 +9,10 @@ db.Sequelize = Sequelize;
 db.User = require("./user.model")(sequelize, Sequelize.DataTypes);
 db.Vehicle = require("./vehicle.model")(sequelize, Sequelize.DataTypes);
 db.Booking = require("./booking.model")(sequelize, Sequelize.DataTypes);
+db.Review = require("./review.model")(sequelize, Sequelize.DataTypes);
 
 // Associations
+// User -> Vehicle
 db.User.hasMany(db.Vehicle, {
   foreignKey: "ownerId",
   as: "vehicles",
@@ -24,6 +26,7 @@ db.Vehicle.belongsTo(db.User, {
   onUpdate: "CASCADE",
 });
 
+// User -> Booking
 db.User.hasMany(db.Booking, {
   foreignKey: "userId",
   as: "bookings",
@@ -37,6 +40,7 @@ db.Booking.belongsTo(db.User, {
   onUpdate: "CASCADE",
 });
 
+// Vehicle -> Booking
 db.Vehicle.hasMany(db.Booking, {
   foreignKey: "vehicleId",
   as: "bookings",
@@ -46,6 +50,48 @@ db.Vehicle.hasMany(db.Booking, {
 db.Booking.belongsTo(db.Vehicle, {
   foreignKey: "vehicleId",
   as: "vehicle",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+
+// User -> Review
+db.User.hasMany(db.Review, {
+  foreignKey: "userId",
+  as: "reviews",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+db.Review.belongsTo(db.User, {
+  foreignKey: "userId",
+  as: "user",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+
+// Vehicle -> Review
+db.Vehicle.hasMany(db.Review, {
+  foreignKey: "vehicleId",
+  as: "reviews",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+db.Review.belongsTo(db.Vehicle, {
+  foreignKey: "vehicleId",
+  as: "vehicle",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+
+// Booking -> Review
+db.Booking.hasOne(db.Review, {
+  foreignKey: "bookingId",
+  as: "review",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+db.Review.belongsTo(db.Booking, {
+  foreignKey: "bookingId",
+  as: "booking",
   onDelete: "CASCADE",
   onUpdate: "CASCADE",
 });
