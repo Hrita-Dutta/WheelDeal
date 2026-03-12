@@ -523,3 +523,52 @@ exports.changeOwnerPassword = async (req, res, next) => {
     next(err);
   }
 };
+
+// Get reviews for vehicles owned by this owner
+exports.getOwnerReviews = async (req, res, next) => {
+  try {
+    const reviews = await db.Review.findAll({
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId: req.userId },
+          attributes: ["id", "title", "imageUrl", "plateNumber"],
+        },
+        {
+          model: db.User,
+          as: "user",
+          attributes: ["id", "firstName", "lastName", "email"],
+        },
+        {
+          model: db.Booking,
+          as: "booking",
+          attributes: ["id", "startDate", "endDate", "status"],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    const totalReviews = reviews.length;
+
+    const averageRating =
+      totalReviews > 0
+        ? Number(
+            (
+              reviews.reduce(
+                (sum, review) => sum + Number(review.rating || 0),
+                0,
+              ) / totalReviews
+            ).toFixed(1),
+          )
+        : 0;
+
+    return res.status(200).json({
+      totalReviews,
+      averageRating,
+      reviews,
+    });
+  } catch (err) {
+    next(err);
+  }
+};

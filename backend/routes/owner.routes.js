@@ -42,4 +42,7 @@ router.patch(
   ownerController.updateBookingStatus,
 );
 
+// Review
+router.get("/reviews", isAuth, isOwner, ownerController.getOwnerReviews);
+
 module.exports = router;
