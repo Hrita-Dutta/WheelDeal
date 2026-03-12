@@ -29,6 +29,7 @@ import KhaltiCallback from "./pages/KhaltiCallback";
 import KhaltiReturn from "./pages/KhaltiReturn";
 import BookingDetails from "./pages/BookingDetails";
 import AdminVehicles from "./pages/admin/AdminVehicles";
+import OwnerProfile from "./pages/owner/OwnerProfile";
 
 const App = () => {
   return (
@@ -76,6 +77,7 @@ const App = () => {
               <Route path="owner/earnings" element={<OwnerEarnings />} />
               <Route path="owner/reviews" element={<OwnerReviews />} />
               <Route path="owner/settings" element={<OwnerSettings />} />
+              <Route path="owner/profile" element={<OwnerProfile />} />
             </Route>
           </Route>
         </Route>
