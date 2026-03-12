@@ -1,4 +1,3 @@
-// VehicleDetails.jsx
 import React, { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/common/PageHeader";
 import { useNavigate, useParams } from "react-router-dom";
@@ -24,29 +23,31 @@ const VehicleDetails = () => {
   const roleFromRedux = useSelector((state) => state.auth.role);
   const role = roleFromRedux || localStorage.getItem("role");
 
-  // Vehicle data
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
 
-  // Booking inputs
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
-  const [driverOption, setDriverOption] = useState("self_drive"); // self_drive | with_driver
+  const [driverOption, setDriverOption] = useState("self_drive");
   const [bookingError, setBookingError] = useState("");
   const [bookingSuccess, setBookingSuccess] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
 
-  // Availability check (backend filter logic)
   const [availabilityCheckLoading, setAvailabilityCheckLoading] =
     useState(false);
-  const [dateAvailability, setDateAvailability] = useState(null); // null | true | false
+  const [dateAvailability, setDateAvailability] = useState(null);
   const [availabilityReason, setAvailabilityReason] = useState("");
 
-  // Gallery
   const [activeImageIndex, setActiveImageIndex] = useState(0);
 
-  // Fetch vehicle
+  const [reviewsData, setReviewsData] = useState({
+    averageRating: 0,
+    totalReviews: 0,
+    reviews: [],
+  });
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+
   useEffect(() => {
     const fetchVehicle = async () => {
       try {
@@ -67,15 +68,38 @@ const VehicleDetails = () => {
   }, [id]);
 
   useEffect(() => {
+    const fetchReviews = async () => {
+      try {
+        setReviewsLoading(true);
+
+        const res = await axios.get(`${API_BASE}/reviews/vehicle/${id}`);
+        setReviewsData({
+          averageRating: res.data.averageRating || 0,
+          totalReviews: res.data.totalReviews || 0,
+          reviews: res.data.reviews || [],
+        });
+      } catch (err) {
+        setReviewsData({
+          averageRating: 0,
+          totalReviews: 0,
+          reviews: [],
+        });
+      } finally {
+        setReviewsLoading(false);
+      }
+    };
+
+    fetchReviews();
+  }, [id]);
+
+  useEffect(() => {
     const checkAvailability = async () => {
-      // Reset if not enough input
       if (!startDate || !endDate) {
         setDateAvailability(null);
         setAvailabilityReason("");
         return;
       }
 
-      // Basic frontend validation first
       if (new Date(endDate) < new Date(startDate)) {
         setDateAvailability(false);
         setAvailabilityReason("invalid_dates");
@@ -104,7 +128,6 @@ const VehicleDetails = () => {
     checkAvailability();
   }, [id, startDate, endDate]);
 
-  // Respect backend driverOption: self_drive | with_driver | both
   const hasSelfDrive = useMemo(() => {
     const opt = String(vehicle?.driverOption || "").toLowerCase();
     return opt === "self_drive" || opt === "both";
@@ -130,7 +153,6 @@ const VehicleDetails = () => {
     ) {
       setDriverOption("self_drive");
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehicle]);
 
   const images = useMemo(() => {
@@ -173,8 +195,6 @@ const VehicleDetails = () => {
     if (vehicle.availabilityStatus === "unavailable") return false;
     if (!startDate || !endDate) return false;
     if (daysInclusive <= 0) return false;
-
-    // Block booking if backend says not available for these dates
     if (dateAvailability === false) return false;
 
     const opt = String(vehicle.driverOption || "").toLowerCase();
@@ -261,7 +281,7 @@ const VehicleDetails = () => {
         },
       );
 
-      setBookingSuccess("Booking placed! Waiting for owner approval. ");
+      setBookingSuccess("Booking placed! Waiting for owner approval.");
     } catch (err) {
       setBookingError(err.response?.data?.message || err.message);
     } finally {
@@ -309,9 +329,7 @@ const VehicleDetails = () => {
       <div className="min-h-screen bg-slate-50 pb-10">
         <div className="mx-auto container py-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            {/* Left content */}
             <div className="lg:col-span-8 space-y-6">
-              {/* Gallery */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
                 <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
                   {mainImage ? (
@@ -357,7 +375,6 @@ const VehicleDetails = () => {
                   )}
                 </div>
 
-                {/* Thumbnails */}
                 {images.length > 0 && (
                   <div className="mt-4 flex items-center gap-2">
                     <div className="flex flex-1 gap-2 overflow-x-auto pb-1">
@@ -381,7 +398,6 @@ const VehicleDetails = () => {
                 )}
               </div>
 
-              {/* Title */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -403,17 +419,19 @@ const VehicleDetails = () => {
 
                   <div className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
                     <span className="text-sm font-semibold text-[#1E3A5F]">
-                      —
+                      {reviewsData.averageRating || "—"}
                     </span>
-                    <span className="text-amber-500">★★★★★</span>
+                    <span className="text-amber-500">
+                      {reviewsData.totalReviews > 0 ? "★★★★★" : "—"}
+                    </span>
                     <span className="text-xs text-slate-500">
-                      (Reviews coming soon)
+                      ({reviewsData.totalReviews} review
+                      {reviewsData.totalReviews === 1 ? "" : "s"})
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Specifications */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Specifications
@@ -435,7 +453,6 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
-              {/* Owner */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Vehicle Owner
@@ -464,18 +481,53 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
-              {/* Reviews placeholder */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                <h2 className="text-sm font-semibold text-[#1E3A5F]">
-                  Customer Reviews
-                </h2>
-                <p className="mt-3 text-sm text-slate-600">
-                  Reviews will be available after completed bookings.
-                </p>
+                <div className="flex items-center justify-between gap-4">
+                  <h2 className="text-sm font-semibold text-[#1E3A5F]">
+                    Customer Reviews
+                  </h2>
+                  <div className="text-xs text-slate-500">
+                    {reviewsData.totalReviews} review
+                    {reviewsData.totalReviews === 1 ? "" : "s"}
+                  </div>
+                </div>
+
+                {reviewsLoading ? (
+                  <p className="mt-3 text-sm text-slate-600">
+                    Loading reviews...
+                  </p>
+                ) : reviewsData.reviews.length > 0 ? (
+                  <div className="mt-4 space-y-4">
+                    {reviewsData.reviews.map((review) => (
+                      <div
+                        key={review.id}
+                        className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <div className="text-sm font-semibold text-slate-800">
+                            {review.user?.firstName} {review.user?.lastName}
+                          </div>
+                          <div className="text-amber-500 text-sm font-semibold">
+                            {"★".repeat(Number(review.rating || 0))}
+                          </div>
+                        </div>
+
+                        <div className="mt-2 text-sm text-slate-600">
+                          {review.comment || "No comment provided."}
+                        </div>
+
+                        <div className="mt-2 text-xs text-slate-400">
+                          {new Date(review.createdAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-3 text-sm text-slate-600">No reviews yet.</p>
+                )}
               </div>
             </div>
 
-            {/* Right booking card */}
             <div className="lg:col-span-4 lg:self-start">
               <div className="sticky top-24 z-10 rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-end justify-between">
@@ -578,7 +630,6 @@ const VehicleDetails = () => {
                   </Field>
                 </div>
 
-                {/* Summary */}
                 <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-slate-600">Daily Rate</span>

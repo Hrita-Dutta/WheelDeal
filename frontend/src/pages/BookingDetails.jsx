@@ -41,6 +41,12 @@ const BookingDetails = () => {
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
 
+  const [reviewForm, setReviewForm] = useState({
+    rating: 5,
+    comment: "",
+  });
+  const [reviewLoading, setReviewLoading] = useState(false);
+
   const fetchBooking = async () => {
     try {
       setLoading(true);
@@ -67,7 +73,11 @@ const BookingDetails = () => {
   const paymentStatusLower = String(booking?.paymentStatus || "").toLowerCase();
 
   const isAccepted = statusLower === "accepted";
+  const isCompleted = statusLower === "completed";
   const isPaid = paymentStatusLower === "paid";
+
+  const hasReview = !!booking?.review;
+  const canReview = role === "customer" && isCompleted && !hasReview;
 
   const showCashInfo = isAccepted && !isPaid && paymentMethodLower === "cash";
   const showPayNow = isAccepted && !isPaid && paymentMethodLower === "online";
@@ -91,13 +101,6 @@ const BookingDetails = () => {
 
   const handlePayWithKhalti = async () => {
     try {
-      // Optional: if want to force method online before initiate:
-      // await axios.patch(
-      //   `${API_BASE}/bookings/${booking.id}/payment-method`,
-      //   { paymentMethod: "online" },
-      //   { headers: { Authorization: `Bearer ${token}` } },
-      // );
-
       const res = await axios.post(
         `${API_BASE}/payments/khalti/initiate`,
         { bookingId: booking.id },
@@ -137,6 +140,43 @@ const BookingDetails = () => {
     }
   };
 
+  const handleReviewChange = (e) => {
+    const { name, value } = e.target;
+    setReviewForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleSubmitReview = async () => {
+    try {
+      setReviewLoading(true);
+
+      await axios.post(
+        `${API_BASE}/reviews`,
+        {
+          bookingId: booking.id,
+          rating: Number(reviewForm.rating),
+          comment: reviewForm.comment,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      setReviewForm({
+        rating: 5,
+        comment: "",
+      });
+
+      await fetchBooking();
+    } catch (err) {
+      alert(err.response?.data?.message || err.message);
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
   if (loading) return <FullPageLoading text="Loading booking..." />;
 
   if (pageError) {
@@ -173,7 +213,6 @@ const BookingDetails = () => {
 
       <div className="mx-auto container px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Left */}
           <div className="lg:col-span-8 space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <div className="flex items-start justify-between gap-4">
@@ -212,12 +251,10 @@ const BookingDetails = () => {
               <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <Info label="Pickup City" value={prettyText(v?.city)} />
                 <Info label="Pickup Address" value={v?.pickupAddress || "—"} />
-
                 <Info
                   label="Driver Option"
                   value={prettyDriverOption(booking?.driverOption)}
                 />
-
                 <Info
                   label="Payment Method"
                   value={prettyText(booking?.paymentMethod)}
@@ -253,9 +290,76 @@ const BookingDetails = () => {
                 </div>
               </div>
             </div>
+
+            {(isCompleted || hasReview) && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-6">
+                <div className="text-sm font-semibold text-[#1E3A5F]">
+                  Review
+                </div>
+
+                {hasReview ? (
+                  <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-semibold text-slate-700">
+                        Your Rating:
+                      </span>
+                      <span className="text-amber-500">
+                        {"★".repeat(Number(booking.review.rating || 0))}
+                      </span>
+                    </div>
+
+                    <div className="mt-3 text-sm text-slate-700">
+                      {booking.review.comment || "No comment provided."}
+                    </div>
+                  </div>
+                ) : canReview ? (
+                  <div className="mt-4 space-y-4">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Rating
+                      </label>
+                      <select
+                        name="rating"
+                        value={reviewForm.rating}
+                        onChange={handleReviewChange}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                      >
+                        <option value={5}>5 - Excellent</option>
+                        <option value={4}>4 - Very Good</option>
+                        <option value={3}>3 - Good</option>
+                        <option value={2}>2 - Poor</option>
+                        <option value={1}>1 - Very Bad</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Comment
+                      </label>
+                      <textarea
+                        name="comment"
+                        rows="4"
+                        value={reviewForm.comment}
+                        onChange={handleReviewChange}
+                        placeholder="Share your experience with this vehicle"
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={handleSubmitReview}
+                      disabled={reviewLoading}
+                      className="rounded-xl bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                    >
+                      {reviewLoading ? "Submitting..." : "Submit Review"}
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            )}
           </div>
 
-          {/* Right */}
           <div className="lg:col-span-4">
             <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
               <div className="text-sm font-semibold text-[#1E3A5F]">
@@ -270,15 +374,13 @@ const BookingDetails = () => {
                 View Vehicle
               </button>
 
-              {/* If not accepted */}
-              {!isAccepted && (
+              {!isAccepted && !isCompleted && (
                 <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
                   Payment actions will appear after the owner accepts the
                   booking.
                 </div>
               )}
 
-              {/* Accepted but unpaid */}
               {isAccepted && !isPaid && (
                 <>
                   <button
@@ -289,7 +391,6 @@ const BookingDetails = () => {
                     Select Cash on Pickup
                   </button>
 
-                  {/* Pay Now only if online */}
                   {showPayNow ? (
                     <button
                       type="button"
@@ -337,7 +438,6 @@ const BookingDetails = () => {
                 </>
               )}
 
-              {/* Paid invoice */}
               {isPaid && (
                 <button
                   type="button"
