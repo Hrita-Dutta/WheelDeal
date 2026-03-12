@@ -124,6 +124,10 @@ exports.getMyBookings = async (req, res, next) => {
           model: db.Vehicle,
           as: "vehicle",
         },
+        {
+          model: db.Review,
+          as: "review",
+        },
       ],
       order: [["createdAt", "DESC"]],
     });
@@ -136,29 +140,26 @@ exports.getMyBookings = async (req, res, next) => {
 
 exports.cancelBooking = async (req, res, next) => {
   try {
-    if (req.role !== "customer") {
-      return res
-        .status(403)
-        .json({ message: "Only customers can cancel bookings" });
-    }
-
-    const { id } = req.params;
+    const bookingId = req.params.id;
 
     const booking = await db.Booking.findOne({
-      where: { id, userId: req.userId },
+      where: { id: bookingId, userId: req.userId },
     });
 
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
-
-    if (!["pending", "accepted"].includes(booking.status)) {
-      return res
-        .status(400)
-        .json({ message: "This booking cannot be cancelled" });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
     }
 
-    await booking.update({ status: "cancelled" });
+    if (booking.paymentStatus === "paid") {
+      return res
+        .status(400)
+        .json({ message: "Paid bookings cannot be cancelled" });
+    }
 
-    return res.status(200).json({ message: "Booking cancelled", booking });
+    booking.status = "cancelled";
+    await booking.save();
+
+    return res.json({ booking });
   } catch (err) {
     next(err);
   }
@@ -220,12 +221,10 @@ exports.chooseCashPayment = async (req, res, next) => {
     const booking = await db.Booking.findOne({ where: { id } });
     if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-    // only booking owner (customer) can set payment method
     if (booking.userId !== req.userId) {
       return res.status(403).json({ message: "Access denied" });
     }
 
-    // don’t allow changing after paid
     if (booking.paymentStatus === "paid") {
       return res.status(400).json({ message: "Payment already completed" });
     }
@@ -302,7 +301,6 @@ exports.updatePaymentMethod = async (req, res, next) => {
 
     if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-    // Only after accepted
     if (booking.status !== "accepted") {
       return res.status(400).json({
         message:
@@ -310,7 +308,6 @@ exports.updatePaymentMethod = async (req, res, next) => {
       });
     }
 
-    // If already paid, block changes
     if (booking.paymentStatus === "paid") {
       return res.status(400).json({ message: "Booking already paid" });
     }
@@ -319,34 +316,6 @@ exports.updatePaymentMethod = async (req, res, next) => {
     await booking.save();
 
     return res.status(200).json({ booking });
-  } catch (err) {
-    next(err);
-  }
-};
-
-// Cancel Booking
-exports.cancelBooking = async (req, res, next) => {
-  try {
-    const bookingId = req.params.id;
-
-    const booking = await db.Booking.findOne({
-      where: { id: bookingId, userId: req.userId },
-    });
-
-    if (!booking) {
-      return res.status(404).json({ message: "Booking not found" });
-    }
-
-    if (booking.paymentStatus === "paid") {
-      return res
-        .status(400)
-        .json({ message: "Paid bookings cannot be cancelled" });
-    }
-
-    booking.status = "cancelled";
-    await booking.save();
-
-    return res.json({ booking });
   } catch (err) {
     next(err);
   }
@@ -361,7 +330,6 @@ exports.getBookingById = async (req, res, next) => {
       return res.status(400).json({ message: "Invalid booking id" });
     }
 
-    // Customer can view only own booking
     if (req.role === "customer") {
       const booking = await db.Booking.findOne({
         where: { id: bookingId, userId: req.userId },
@@ -372,6 +340,7 @@ exports.getBookingById = async (req, res, next) => {
             as: "customer",
             attributes: ["id", "firstName", "lastName", "email"],
           },
+          { model: db.Review, as: "review" },
         ],
       });
 
@@ -381,7 +350,6 @@ exports.getBookingById = async (req, res, next) => {
       return res.status(200).json({ booking });
     }
 
-    // Owner can view booking of own vehicle
     if (req.role === "owner") {
       const booking = await db.Booking.findOne({
         where: { id: bookingId },
@@ -389,13 +357,14 @@ exports.getBookingById = async (req, res, next) => {
           {
             model: db.Vehicle,
             as: "vehicle",
-            where: { ownerId: req.userId }, // only owner’s vehicles
+            where: { ownerId: req.userId },
           },
           {
             model: db.User,
             as: "customer",
             attributes: ["id", "firstName", "lastName", "email"],
           },
+          { model: db.Review, as: "review" },
         ],
       });
 
@@ -414,6 +383,7 @@ exports.getBookingById = async (req, res, next) => {
           as: "customer",
           attributes: ["id", "firstName", "lastName", "email"],
         },
+        { model: db.Review, as: "review" },
       ],
     });
 
