@@ -3,7 +3,7 @@ import axios from "axios";
 import { useSelector } from "react-redux";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import { toast } from "react-toastify";
+import { showSuccess, showError } from "../../utils/toast.js";
 
 const OwnerSettings = () => {
   const tokenFromRedux = useSelector((state) => state.auth.token);
@@ -37,10 +37,10 @@ const OwnerSettings = () => {
         },
       );
 
-      toast.success("Password changed successfully!");
+      showSuccess("Password changed successfully!");
       resetForm();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Password update failed");
+      showError(err.response?.data?.message || "Password update failed");
     }
 
     setSubmitting(false);
