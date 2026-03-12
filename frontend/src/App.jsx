@@ -1,5 +1,7 @@
 import React from "react";
 import { Route, Routes } from "react-router-dom";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import MainLayout from "./components/layouts/MainLayout";
 import Home from "./pages/Home";
 import AuthLayout from "./components/layouts/AuthLayout";
@@ -33,7 +35,7 @@ import OwnerProfile from "./pages/owner/OwnerProfile";
 
 const App = () => {
   return (
-    <div>
+    <>
       <Routes>
         {/* Main Layout */}
         <Route element={<MainLayout />}>
@@ -82,7 +84,16 @@ const App = () => {
           </Route>
         </Route>
       </Routes>
-    </div>
+      <ToastContainer
+        position="top-right"
+        autoClose={3000}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+        theme="colored"
+      />
+    </>
   );
 };
 

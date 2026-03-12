@@ -6,7 +6,6 @@ import {
   Calendar,
   DollarSign,
   Star,
-  Bell,
   User,
   Settings,
   LogOut,
@@ -31,7 +30,6 @@ const OwnerSidebar = () => {
 
   return (
     <div className="w-56 bg-[#1E3A5F] min-h-screen p-4 flex flex-col">
-      {/* Logo */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold">
           <span className="text-white">Owner</span>
@@ -39,7 +37,6 @@ const OwnerSidebar = () => {
         </h1>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1">
         <NavLink to="/owner/dashboard" className={linkClass}>
           <Home size={18} />
@@ -71,11 +68,6 @@ const OwnerSidebar = () => {
           <span className="text-sm font-medium">Reviews</span>
         </NavLink>
 
-        <NavLink to="/owner/notifications" className={linkClass}>
-          <Bell size={18} />
-          <span className="text-sm font-medium">Notifications</span>
-        </NavLink>
-
         <NavLink to="/owner/profile" className={linkClass}>
           <User size={18} />
           <span className="text-sm font-medium">Profile</span>
@@ -87,7 +79,6 @@ const OwnerSidebar = () => {
         </NavLink>
       </nav>
 
-      {/* Logout */}
       <button
         onClick={handleLogout}
         className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
