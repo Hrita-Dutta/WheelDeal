@@ -10,12 +10,10 @@ exports.addVehicle = async (req, res, next) => {
 
     const vehicle = await db.Vehicle.create({
       ...req.body,
+      category: req.body.category || null,
 
-      // images
       imageUrls,
       imageUrl: req.body.imageUrl || imageUrls[0] || null,
-
-      // owner
       ownerId: req.userId,
     });
 
@@ -62,7 +60,7 @@ exports.getVehicleById = async (req, res, next) => {
   }
 };
 
-// UPDATE vehicle (only this owner)
+// UPDATE vehicle
 exports.updateVehicle = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -79,6 +77,7 @@ exports.updateVehicle = async (req, res, next) => {
       model,
       year,
       vehicleType,
+      category,
       plateNumber,
       color,
       seats,
@@ -93,13 +92,10 @@ exports.updateVehicle = async (req, res, next) => {
       pickupAddress,
       description,
       availabilityStatus,
-
-      // images
       imageUrl,
       imageUrls,
     } = req.body;
 
-    // sanitize images
     const sanitizedImageUrls = Array.isArray(imageUrls)
       ? imageUrls
           .filter(Boolean)
@@ -108,7 +104,6 @@ exports.updateVehicle = async (req, res, next) => {
           .slice(0, 5)
       : null;
 
-    // decide final main image
     const finalMainImage =
       (typeof imageUrl === "string" && imageUrl.trim()
         ? imageUrl.trim()
@@ -125,6 +120,7 @@ exports.updateVehicle = async (req, res, next) => {
       model,
       year,
       vehicleType,
+      category: category || null,
       plateNumber,
       color,
       seats,
@@ -139,7 +135,6 @@ exports.updateVehicle = async (req, res, next) => {
       pickupAddress,
       description,
       availabilityStatus,
-
       imageUrl: finalMainImage,
     };
 

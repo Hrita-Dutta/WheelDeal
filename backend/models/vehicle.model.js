@@ -8,6 +8,17 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.ENUM("car", "suv", "van", "bike"),
       allowNull: false,
     },
+    category: {
+      type: DataTypes.ENUM(
+        "tour",
+        "wedding",
+        "luxury",
+        "economy",
+        "electric",
+        "with_driver",
+      ),
+      allowNull: true,
+    },
     plateNumber: { type: DataTypes.STRING, allowNull: false, unique: true },
     color: { type: DataTypes.STRING, allowNull: true },
     seats: { type: DataTypes.INTEGER, allowNull: true },

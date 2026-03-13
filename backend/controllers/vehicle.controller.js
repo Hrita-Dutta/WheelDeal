@@ -3,8 +3,16 @@ const { Op, literal } = require("sequelize");
 
 exports.getAllVehicles = async (req, res, next) => {
   try {
-    const { city, vehicleType, minRate, maxRate, q, startDate, endDate } =
-      req.query;
+    const {
+      city,
+      vehicleType,
+      category,
+      minRate,
+      maxRate,
+      q,
+      startDate,
+      endDate,
+    } = req.query;
 
     const where = {
       availabilityStatus: "available",
@@ -13,7 +21,7 @@ exports.getAllVehicles = async (req, res, next) => {
 
     // City
     if (city && city.trim()) {
-      where.city = { [Op.iLike]: `%${city.trim()}%` }; // contains, not exact
+      where.city = { [Op.iLike]: `%${city.trim()}%` };
     }
 
     // Vehicle Type
@@ -21,18 +29,26 @@ exports.getAllVehicles = async (req, res, next) => {
       where.vehicleType = vehicleType.trim().toLowerCase();
     }
 
+    // Category
+    if (category && category.trim()) {
+      where.category = category.trim().toLowerCase();
+    }
+
     // Rate range
     if (minRate || maxRate) {
       where.dailyRate = {};
-      if (minRate !== undefined && minRate !== "")
+      if (minRate !== undefined && minRate !== "") {
         where.dailyRate[Op.gte] = Number(minRate);
-      if (maxRate !== undefined && maxRate !== "")
+      }
+      if (maxRate !== undefined && maxRate !== "") {
         where.dailyRate[Op.lte] = Number(maxRate);
+      }
     }
 
-    // Search q
+    // Search
     if (q && q.trim()) {
       const query = q.trim();
+
       where[Op.or] = [
         { title: { [Op.iLike]: `%${query}%` } },
         { brand: { [Op.iLike]: `%${query}%` } },
@@ -40,6 +56,7 @@ exports.getAllVehicles = async (req, res, next) => {
         { city: { [Op.iLike]: `%${query}%` } },
         { pickupAddress: { [Op.iLike]: `%${query}%` } },
         { plateNumber: { [Op.iLike]: `%${query}%` } },
+        { category: { [Op.iLike]: `%${query}%` } },
       ];
     }
 
@@ -97,7 +114,9 @@ exports.getVehicleByIdPublic = async (req, res, next) => {
       ],
     });
 
-    if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
+    if (!vehicle) {
+      return res.status(404).json({ message: "Vehicle not found" });
+    }
 
     return res.status(200).json({ vehicle });
   } catch (err) {
@@ -129,7 +148,6 @@ exports.checkVehicleAvailability = async (req, res, next) => {
       return res.status(200).json({ available: false, reason: "unavailable" });
     }
 
-    // SAME overlap check logic (pending/accepted blocks)
     const overlap = await db.Booking.findOne({
       where: {
         vehicleId: id,
