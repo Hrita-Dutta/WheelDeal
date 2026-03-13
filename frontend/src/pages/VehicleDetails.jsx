@@ -366,7 +366,7 @@ const VehicleDetails = () => {
             <div className="lg:col-span-8 space-y-6">
               {/* Gallery */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 aspect-[16/10]">
+                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 aspect-16/10">
                   {mainImage ? (
                     <img
                       src={mainImage}

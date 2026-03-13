@@ -280,7 +280,7 @@ const AdminDashboard = () => {
             </p>
           </div>
 
-          <div className="h-[320px]">
+          <div className="h-80">
             {dashboard.bookingTrend?.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={dashboard.bookingTrend}>
@@ -316,7 +316,7 @@ const AdminDashboard = () => {
             </p>
           </div>
 
-          <div className="h-[320px]">
+          <div className="h-80">
             {dashboard.vehicleApprovalData?.some((item) => item.value > 0) ? (
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -357,7 +357,7 @@ const AdminDashboard = () => {
           </h2>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[750px]">
+            <table className="w-full min-w-188">
               <thead>
                 <tr className="text-left text-sm text-slate-500 border-b">
                   <th className="pb-3 font-medium">Name</th>
