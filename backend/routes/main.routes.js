@@ -7,6 +7,7 @@ const paymentRoutes = require("./payment.routes.js");
 const invoiceRoutes = require("./invoice.routes.js");
 const adminRoutes = require("./admin.routes.js");
 const reviewRoutes = require("./review.routes.js");
+const customerRoutes = require("./customer.routes.js");
 
 router.use("/auth", authRoute);
 router.use("/owner", ownerRoute);
@@ -16,5 +17,6 @@ router.use("/payments", paymentRoutes);
 router.use("/invoices", invoiceRoutes);
 router.use("/admin", adminRoutes);
 router.use("/reviews", reviewRoutes);
+router.use("/customer", customerRoutes);
 
 module.exports = router;
