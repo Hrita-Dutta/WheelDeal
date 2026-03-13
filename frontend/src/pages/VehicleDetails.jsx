@@ -14,6 +14,33 @@ const toFirstCap = (value) => {
   return normalized.charAt(0).toUpperCase() + normalized.slice(1);
 };
 
+const categoryConfig = {
+  tour: {
+    label: "Tour",
+    color: "bg-blue-500/85",
+  },
+  wedding: {
+    label: "Wedding",
+    color: "bg-pink-500/85",
+  },
+  luxury: {
+    label: "Luxury",
+    color: "bg-purple-500/85",
+  },
+  economy: {
+    label: "Economy",
+    color: "bg-gray-600/85",
+  },
+  electric: {
+    label: "Electric",
+    color: "bg-green-500/85",
+  },
+  with_driver: {
+    label: "With Driver",
+    color: "bg-orange-500/85",
+  },
+};
+
 const VehicleDetails = () => {
   const nav = useNavigate();
   const { id } = useParams();
@@ -153,7 +180,7 @@ const VehicleDetails = () => {
     ) {
       setDriverOption("self_drive");
     }
-  }, [vehicle]);
+  }, [vehicle, driverOption]);
 
   const images = useMemo(() => {
     if (!vehicle) return [];
@@ -169,6 +196,13 @@ const VehicleDetails = () => {
 
   const dailyRate = vehicle?.dailyRate ? Number(vehicle.dailyRate) : 0;
   const driverFeePerDay = Number(vehicle?.driverFeePerDay || 0);
+
+  const category = vehicle?.category
+    ? categoryConfig[vehicle.category] || {
+        label: String(vehicle.category).replace(/_/g, " "),
+        color: "bg-slate-700/85",
+      }
+    : null;
 
   const daysInclusive = useMemo(() => {
     if (!startDate || !endDate) return 0;
@@ -330,17 +364,26 @@ const VehicleDetails = () => {
         <div className="mx-auto container py-6">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <div className="lg:col-span-8 space-y-6">
+              {/* Gallery */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4">
-                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50 aspect-[16/10]">
                   {mainImage ? (
                     <img
                       src={mainImage}
                       alt="Vehicle"
-                      className="h-65 w-full object-cover sm:h-85"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
-                    <div className="flex h-65 items-center justify-center text-slate-400 sm:h-85">
+                    <div className="flex h-full w-full items-center justify-center text-slate-400">
                       No image
+                    </div>
+                  )}
+
+                  {category && (
+                    <div
+                      className={`absolute top-3 left-3 z-10 px-3 py-1 text-[11px] font-semibold rounded-full text-white shadow-sm backdrop-blur-sm ${category.color}`}
+                    >
+                      {category.label}
                     </div>
                   )}
 
@@ -398,6 +441,7 @@ const VehicleDetails = () => {
                 )}
               </div>
 
+              {/* Title */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -432,6 +476,7 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
+              {/* Specs */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Specifications
@@ -453,6 +498,7 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
+              {/* Owner */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-[#1E3A5F]">
                   Vehicle Owner
@@ -481,6 +527,7 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
+              {/* Reviews */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-center justify-between gap-4">
                   <h2 className="text-sm font-semibold text-[#1E3A5F]">
@@ -528,6 +575,7 @@ const VehicleDetails = () => {
               </div>
             </div>
 
+            {/* Booking card */}
             <div className="lg:col-span-4 lg:self-start">
               <div className="sticky top-24 z-10 rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-end justify-between">
