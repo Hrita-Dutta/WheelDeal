@@ -1,4 +1,3 @@
-// AddVehicle.jsx
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Camera, UploadCloud, X, ArrowLeft, AlertCircle } from "lucide-react";
@@ -23,6 +22,15 @@ const validationSchema = yup.object({
     .string()
     .oneOf(["car", "suv", "van", "bike"], "Invalid vehicle type")
     .required("Vehicle type is required"),
+
+  category: yup
+    .string()
+    .nullable()
+    .oneOf(
+      ["tour", "wedding", "luxury", "economy", "electric", "with_driver", ""],
+      "Invalid category",
+    ),
+
   plateNumber: yup.string().trim().required("Plate number is required"),
   dailyRate: yup
     .number()
@@ -52,8 +60,6 @@ const validationSchema = yup.object({
   pickupAddress: yup.string().trim().required("Pickup address is required"),
   description: yup.string().trim().max(1000, "Description too long"),
   availabilityStatus: yup.string().oneOf(["available", "unavailable"]),
-
-  // NEW field (kept)
   driverFeePerDay: yup
     .number()
     .transform((v, o) => (o === "" || o == null ? undefined : v))
@@ -67,6 +73,7 @@ const initialValues = {
   model: "",
   year: "",
   vehicleType: "car",
+  category: "",
   plateNumber: "",
   color: "",
   seats: "",
@@ -104,11 +111,8 @@ const AddVehicle = () => {
   const [saving, setSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
-  // Cloudinary URLs
   const [imageUrls, setImageUrls] = useState(Array(MAX_IMAGES).fill(null));
   const [uploadingIndex, setUploadingIndex] = useState(null);
-
-  // UI previews (local blob while uploading OR cloud url after upload)
   const [imagePreviews, setImagePreviews] = useState(
     Array(MAX_IMAGES).fill(null),
   );
@@ -117,7 +121,6 @@ const AddVehicle = () => {
   const fileRefs = useRef([]);
   const [fetchedVehicle, setFetchedVehicle] = useState(null);
 
-  // Fetch vehicle by id (Edit mode)
   useEffect(() => {
     const fetchVehicle = async () => {
       if (!isEdit) return;
@@ -142,6 +145,7 @@ const AddVehicle = () => {
           model: v.model || "",
           year: v.year || "",
           vehicleType: v.vehicleType || "car",
+          category: v.category || "",
           plateNumber: v.plateNumber || "",
           color: v.color || "",
           seats: v.seats ?? "",
@@ -155,12 +159,9 @@ const AddVehicle = () => {
           pickupAddress: v.pickupAddress || "",
           description: v.description || "",
           availabilityStatus: v.availabilityStatus || "available",
-
-          // kept
           driverFeePerDay: v.driverFeePerDay ?? "",
         });
 
-        // existing images in edit
         const existingArr = Array.isArray(v.imageUrls) ? v.imageUrls : [];
         const nextUrls = Array(MAX_IMAGES).fill(null);
 
@@ -196,7 +197,6 @@ const AddVehicle = () => {
     setSubmitError("");
     if (index === 0) setMainImageError("");
 
-    // show local preview immediately
     const localPreview = URL.createObjectURL(file);
     setImagePreviews((prev) => {
       const next = [...prev];
@@ -208,10 +208,8 @@ const AddVehicle = () => {
     try {
       setUploadingIndex(index);
 
-      // upload to cloudinary
       const { secureUrl } = await uploadToCloudinary(file, "vehicles");
 
-      // save cloud url in both previews and imageUrls
       setImageUrls((prev) => {
         const next = [...prev];
         next[index] = secureUrl;
@@ -227,7 +225,6 @@ const AddVehicle = () => {
     } catch (err) {
       setSubmitError(err.message || "Image upload failed");
 
-      // if upload failed, remove the local preview
       setImagePreviews((prev) => {
         const next = [...prev];
         if (next[index]?.startsWith("blob:")) URL.revokeObjectURL(next[index]);
@@ -264,6 +261,7 @@ const AddVehicle = () => {
 
   const computePayload = (values) => ({
     ...values,
+    category: values.category || null,
     seats: values.seats === "" ? null : Number(values.seats),
     mileageKm: values.mileageKm === "" ? null : Number(values.mileageKm),
     dailyRate: toNumberOrZero(values.dailyRate),
@@ -286,7 +284,6 @@ const AddVehicle = () => {
   return (
     <div className="min-h-screen bg-slate-50">
       <div className="container mx-auto p-4 sm:p-6">
-        {/* Top bar */}
         <div className="flex items-start sm:items-center justify-between gap-4 mb-6">
           <div className="flex items-start gap-3 flex-col">
             <button
@@ -354,7 +351,6 @@ const AddVehicle = () => {
                 imageUrls: cleanedImageUrls,
               };
 
-              // optional debug
               console.log("SENDING PAYLOAD:", payload);
 
               if (!isEdit) {
@@ -395,7 +391,6 @@ const AddVehicle = () => {
 
             return (
               <>
-                {/* Action buttons */}
                 <div className="hidden sm:flex items-center justify-end gap-2 mb-4">
                   <button
                     type="button"
@@ -418,7 +413,6 @@ const AddVehicle = () => {
                   </button>
                 </div>
 
-                {/* Error summary */}
                 {showSummary && (
                   <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4">
                     <div className="flex items-center gap-2 text-rose-700 font-semibold">
@@ -436,7 +430,6 @@ const AddVehicle = () => {
                 )}
 
                 <form onSubmit={handleSubmit} className="space-y-6">
-                  {/* Photos */}
                   <Section title="Photos" rightHint="Main + 4 optional">
                     {mainImageError && (
                       <p className="text-xs text-rose-600 mb-3">
@@ -508,7 +501,6 @@ const AddVehicle = () => {
                     </div>
                   </Section>
 
-                  {/* Basic Information */}
                   <Section title="Basic Information">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Field
@@ -548,6 +540,33 @@ const AddVehicle = () => {
                           <option value="suv">SUV</option>
                           <option value="van">Van</option>
                           <option value="bike">Bike</option>
+                        </select>
+                      </Field>
+
+                      <Field
+                        label="Category"
+                        error={
+                          touched.category && errors.category
+                            ? errors.category
+                            : ""
+                        }
+                      >
+                        <select
+                          name="category"
+                          value={values.category}
+                          onChange={handleChange}
+                          onBlur={handleBlur}
+                          className={inputClass(
+                            touched.category && errors.category,
+                          )}
+                        >
+                          <option value="">-- Select Category --</option>
+                          <option value="tour">Tour Vehicle</option>
+                          <option value="wedding">Wedding Vehicle</option>
+                          <option value="luxury">Luxury Vehicle</option>
+                          <option value="economy">Economy Vehicle</option>
+                          <option value="electric">Electric Vehicle</option>
+                          <option value="with_driver">With Driver</option>
                         </select>
                       </Field>
 
@@ -649,7 +668,6 @@ const AddVehicle = () => {
                     </div>
                   </Section>
 
-                  {/* Specifications */}
                   <Section title="Specifications">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Field label="Fuel Type">
@@ -719,7 +737,6 @@ const AddVehicle = () => {
                     </div>
                   </Section>
 
-                  {/* Pricing & Location */}
                   <Section title="Pricing & Location">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Field
@@ -768,7 +785,6 @@ const AddVehicle = () => {
                         />
                       </Field>
 
-                      {/* Driver Fee Per Day (kept) */}
                       <Field
                         label="Driver Fee / Day (Rs)"
                         error={

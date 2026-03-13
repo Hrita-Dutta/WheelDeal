@@ -1,6 +1,6 @@
 import React from "react";
 
-const SearchVechicle = () => {
+const SearchVehicle = () => {
   return (
     <>
       <section className="bg-[#1E3A5F] flex justify-center px-4">
@@ -75,4 +75,4 @@ const SearchVechicle = () => {
   );
 };
 
-export default SearchVechicle;
+export default SearchVehicle;

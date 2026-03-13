@@ -1,7 +1,7 @@
 import carImg1 from "../../../public/car/test2.jpg";
 import VehicleCard from "../widgets/VehicleCard";
 
-const FeaturedVechicles = () => {
+const FeaturesVehicles = () => {
   return (
     <>
       <section className="flex justify-center py-10 px-4">
@@ -39,4 +39,4 @@ const FeaturedVechicles = () => {
   );
 };
 
-export default FeaturedVechicles;
+export default FeaturesVehicles;
