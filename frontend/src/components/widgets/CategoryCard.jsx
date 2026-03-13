@@ -1,65 +1,53 @@
 import React, { useMemo, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import tour from "../../../public/category/tour.jpg";
 
 const CategoryCard = () => {
   const scrollRef = useRef(null);
+  const nav = useNavigate();
 
   const categories = useMemo(
     () => [
       {
         id: 1,
         title: "Tour Vehicles",
-        desc: "Perfect for travel & long trips",
-        count: 40,
+        desc: "Perfect for travel and long-distance trips",
+        category: "tour",
         image: tour,
       },
       {
         id: 2,
         title: "Wedding Vehicles",
-        desc: "Luxury for special days",
-        count: 18,
+        desc: "Premium vehicles for special ceremonies",
+        category: "wedding",
         image: tour,
       },
       {
         id: 3,
-        title: "Luxury Cars",
-        desc: "Premium & executive rides",
-        count: 25,
+        title: "Luxury Vehicles",
+        desc: "Executive and premium rides",
+        category: "luxury",
         image: tour,
       },
       {
         id: 4,
-        title: "SUV & Jeeps",
-        desc: "Adventure & off-road ready",
-        count: 32,
+        title: "Economy Vehicles",
+        desc: "Affordable vehicles for daily use",
+        category: "economy",
         image: tour,
       },
       {
         id: 5,
-        title: "Economy Cars",
-        desc: "Affordable daily rentals",
-        count: 55,
+        title: "Electric Vehicles",
+        desc: "Eco-friendly modern transport",
+        category: "electric",
         image: tour,
       },
       {
         id: 6,
-        title: "Electric Vehicles",
-        desc: "Eco-friendly options",
-        count: 12,
-        image: tour,
-      },
-      {
-        id: 7,
-        title: "Bikes & Scooters",
-        desc: "Quick & easy rides",
-        count: 28,
-        image: tour,
-      },
-      {
-        id: 8,
         title: "With Driver",
-        desc: "Chauffeur services available",
-        count: 20,
+        desc: "Vehicles available with chauffeur service",
+        category: "with_driver",
         image: tour,
       },
     ],
@@ -73,6 +61,10 @@ const CategoryCard = () => {
       left: direction === "left" ? -amount : amount,
       behavior: "smooth",
     });
+  };
+
+  const handleExplore = (category) => {
+    nav(`/vehicles?category=${category}`);
   };
 
   return (
@@ -126,25 +118,21 @@ const CategoryCard = () => {
                   className="h-full w-full object-cover group-hover:scale-105 transition duration-500"
                 />
 
-                {/* Overlay */}
                 <div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent" />
 
-                {/* Count Badge */}
-                <span className="absolute top-3 right-3 bg-white/90 text-[#1E3A5F] text-xs font-semibold px-3 py-1 rounded-full shadow">
-                  {cat.count} Vehicles
-                </span>
-
-                {/* Title */}
                 <div className="absolute bottom-4 left-4 text-white">
                   <h3 className="text-xl font-bold">{cat.title}</h3>
                 </div>
               </div>
 
               {/* Bottom Content */}
-              <div className="p-4 flex items-center justify-between">
+              <div className="p-4 flex items-center justify-between gap-3">
                 <p className="text-sm text-slate-500">{cat.desc}</p>
 
-                <button className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#1E3A5F] text-white hover:bg-[#FF6D3A] transition">
+                <button
+                  onClick={() => handleExplore(cat.category)}
+                  className="px-4 py-2 text-sm font-semibold rounded-lg bg-[#1E3A5F] text-white hover:bg-[#FF6D3A] transition"
+                >
                   Explore
                 </button>
               </div>

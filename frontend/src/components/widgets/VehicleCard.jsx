@@ -1,6 +1,33 @@
 import React, { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 
+const categoryConfig = {
+  tour: {
+    label: "Tour",
+    color: "bg-blue-500/85",
+  },
+  wedding: {
+    label: "Wedding",
+    color: "bg-pink-500/85",
+  },
+  luxury: {
+    label: "Luxury",
+    color: "bg-purple-500/85",
+  },
+  economy: {
+    label: "Economy",
+    color: "bg-gray-600/85",
+  },
+  electric: {
+    label: "Electric",
+    color: "bg-green-500/85",
+  },
+  with_driver: {
+    label: "With Driver",
+    color: "bg-orange-500/85",
+  },
+};
+
 const VehicleCard = ({ vehicle }) => {
   const nav = useNavigate();
 
@@ -14,11 +41,16 @@ const VehicleCard = ({ vehicle }) => {
 
   const status = vehicle?.availabilityStatus || "available";
 
-  // Future Review Section
-  const rating = vehicle?.rating || 0;
-  const reviewCount = vehicle?.reviewCount || 0;
+  const category = vehicle?.category
+    ? categoryConfig[vehicle.category] || {
+        label: String(vehicle.category).replace(/_/g, " "),
+        color: "bg-slate-700/85",
+      }
+    : null;
 
-  // Driver option display
+  const rating = Number(vehicle?.rating || 0);
+  const reviewCount = Number(vehicle?.reviewCount || 0);
+
   const driverLabel =
     vehicle?.driverOption === "with_driver"
       ? "With Driver"
@@ -38,14 +70,22 @@ const VehicleCard = ({ vehicle }) => {
     <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-lg transition flex flex-col h-full">
       {/* Image */}
       <div className="relative h-44 w-full bg-slate-100 border-b border-slate-200 overflow-hidden">
-        {/* Status Badge */}
+        {/* Category Badge */}
+        {category && (
+          <div
+            className={`absolute top-3 left-3 z-10 px-3 py-1 text-[11px] font-semibold rounded-full text-white shadow-sm backdrop-blur-sm ${category.color}`}
+          >
+            {category.label}
+          </div>
+        )}
+
+        {/* Availability Badge */}
         <div
-          className={`absolute top-3 right-3 z-10 px-3 py-1 text-[11px] font-semibold rounded-full shadow-sm
-            ${
-              status === "available"
-                ? "bg-emerald-500 text-white"
-                : "bg-slate-700 text-white"
-            }`}
+          className={`absolute top-3 right-3 z-10 px-3 py-1 text-[11px] font-semibold rounded-full shadow-sm backdrop-blur-sm ${
+            status === "available"
+              ? "bg-emerald-500/85 text-white"
+              : "bg-slate-700/85 text-white"
+          }`}
         >
           {status === "available" ? "Available" : "Unavailable"}
         </div>
@@ -89,13 +129,13 @@ const VehicleCard = ({ vehicle }) => {
             {reviewCount > 0 ? (
               <>
                 <span className="text-amber-500">
-                  {"★".repeat(Math.round(rating))}
+                  {"★".repeat(Math.max(1, Math.round(rating)))}
                 </span>
                 <span className="font-semibold text-[#1E3A5F]">
                   {rating.toFixed(1)}
                 </span>
                 <span className="text-xs text-slate-500">
-                  ({reviewCount} reviews)
+                  ({reviewCount} review{reviewCount > 1 ? "s" : ""})
                 </span>
               </>
             ) : (

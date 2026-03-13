@@ -1,33 +1,48 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
+import { useSearchParams } from "react-router-dom";
 import VehicleCard from "../components/widgets/VehicleCard";
 import FullPageLoading from "../components/common/FullPageLoading";
 import PageHeader from "../components/common/PageHeader";
 
 const API_BASE = "http://localhost:8080/api";
 
+const categoryLabelMap = {
+  tour: "Tour Vehicles",
+  wedding: "Wedding Vehicles",
+  luxury: "Luxury Vehicles",
+  economy: "Economy Vehicles",
+  electric: "Electric Vehicles",
+  with_driver: "With Driver",
+};
+
 const VehiclesList = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
   const [pageError, setPageError] = useState("");
 
-  // Backend Filters
-  const [location, setLocation] = useState("");
+  // Backend filters
+  const [location, setLocation] = useState(searchParams.get("city") || "");
   const [cityOptions, setCityOptions] = useState([]);
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState(
+    searchParams.get("startDate") || "",
+  );
+  const [endDate, setEndDate] = useState(searchParams.get("endDate") || "");
+  const [category, setCategory] = useState(searchParams.get("category") || "");
 
-  // Client side Filters
-  const [type, setType] = useState("All Types");
+  // Client filters
+  const [type, setType] = useState(
+    searchParams.get("vehicleType") || "All Types",
+  );
   const [maxPrice, setMaxPrice] = useState(20000);
   const [seatsGroup, setSeatsGroup] = useState("any");
   const [transmission, setTransmission] = useState("any");
   const [driverOption, setDriverOption] = useState("any");
 
   const isFirstLoad = useRef(true);
-
-  // Track if user manually changed slider
   const priceTouched = useRef(false);
 
   useEffect(() => {
@@ -37,7 +52,18 @@ const VehiclesList = () => {
     }
   }, [startDate, endDate]);
 
-  // fetch vehicles from backend
+  useEffect(() => {
+    const nextParams = new URLSearchParams();
+
+    if (location.trim()) nextParams.set("city", location.trim());
+    if (startDate) nextParams.set("startDate", startDate);
+    if (endDate) nextParams.set("endDate", endDate);
+    if (category) nextParams.set("category", category);
+    if (type !== "All Types") nextParams.set("vehicleType", type);
+
+    setSearchParams(nextParams, { replace: true });
+  }, [location, startDate, endDate, category, type, setSearchParams]);
+
   useEffect(() => {
     const controller = new AbortController();
 
@@ -50,6 +76,8 @@ const VehiclesList = () => {
 
         const params = {
           ...(location.trim() ? { city: location.trim() } : {}),
+          ...(category ? { category } : {}),
+          ...(type !== "All Types" ? { vehicleType: type } : {}),
           ...(startDate && endDate ? { startDate, endDate } : {}),
         };
 
@@ -62,23 +90,11 @@ const VehiclesList = () => {
         const list = res.data.vehicles || [];
         setVehicles(list);
 
-        // city dropdown options
-        setCityOptions((prev) => {
-          if (prev.length) return prev;
-
-          const unique = Array.from(
-            new Set(
-              list
-                .map((v) => String(v.city || "").trim())
-                .filter(Boolean)
-                .map((c) => c.toLowerCase()),
-            ),
-          )
-            .map((c) => c.charAt(0).toUpperCase() + c.slice(1))
-            .sort();
-
-          return unique;
+        const cityRes = await axios.get(`${API_BASE}/vehicles/cities`, {
+          signal: controller.signal,
         });
+
+        setCityOptions(cityRes.data.cities || []);
       } catch (err) {
         if (err.name === "CanceledError" || err.code === "ERR_CANCELED") return;
         setPageError(err.response?.data?.message || err.message);
@@ -91,7 +107,7 @@ const VehiclesList = () => {
 
     fetchVehicles();
     return () => controller.abort();
-  }, [location, startDate, endDate]);
+  }, [location, startDate, endDate, category, type]);
 
   const computedMaxPrice = useMemo(() => {
     const prices = vehicles
@@ -108,18 +124,12 @@ const VehiclesList = () => {
     if (!priceTouched.current) {
       setMaxPrice(computedMaxPrice);
     } else {
-      // if user touched, only clamp down when list max goes below chosen max
       setMaxPrice((prev) => Math.min(prev, computedMaxPrice));
     }
   }, [computedMaxPrice]);
 
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
-      const matchType =
-        type === "All Types"
-          ? true
-          : String(v.vehicleType || "").toLowerCase() === type.toLowerCase();
-
       const price = Number(v.dailyRate || 0);
       const matchPrice =
         Number.isFinite(price) && price > 0 ? price <= maxPrice : true;
@@ -151,23 +161,16 @@ const VehiclesList = () => {
               ? vDriver === "with_driver" || vDriver === "both"
               : true;
 
-      return (
-        matchType &&
-        matchPrice &&
-        matchSeats &&
-        matchTransmission &&
-        matchDriver
-      );
+      return matchPrice && matchSeats && matchTransmission && matchDriver;
     });
-  }, [vehicles, type, maxPrice, seatsGroup, transmission, driverOption]);
+  }, [vehicles, maxPrice, seatsGroup, transmission, driverOption]);
 
   const clearAll = () => {
-    // reset slider sync behavior
     priceTouched.current = false;
-
     setLocation("");
     setStartDate("");
     setEndDate("");
+    setCategory("");
     setType("All Types");
     setSeatsGroup("any");
     setTransmission("any");
@@ -185,6 +188,10 @@ const VehiclesList = () => {
       </div>
     );
   }
+
+  const currentCategoryLabel = category
+    ? categoryLabelMap[category] || category
+    : "";
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -220,7 +227,6 @@ const VehiclesList = () => {
               </div>
 
               <div className="mt-4 space-y-4">
-                {/* City dropdown */}
                 <Field label="Location (City)">
                   <select
                     value={location}
@@ -236,7 +242,22 @@ const VehiclesList = () => {
                   </select>
                 </Field>
 
-                {/* Date filters */}
+                <Field label="Category">
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
+                  >
+                    <option value="">All Categories</option>
+                    <option value="tour">Tour Vehicles</option>
+                    <option value="wedding">Wedding Vehicles</option>
+                    <option value="luxury">Luxury Vehicles</option>
+                    <option value="economy">Economy Vehicles</option>
+                    <option value="electric">Electric Vehicles</option>
+                    <option value="with_driver">With Driver</option>
+                  </select>
+                </Field>
+
                 <Field label="Pickup Date">
                   <input
                     type="date"
@@ -271,13 +292,11 @@ const VehiclesList = () => {
                   </select>
                 </Field>
 
-                {/* Quick Filters */}
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                   <div className="text-sm font-semibold text-slate-700">
                     Quick Filters
                   </div>
 
-                  {/* Price slider */}
                   <div className="mt-3">
                     <div className="flex items-center justify-between">
                       <div className="text-xs font-semibold text-slate-600">
@@ -307,7 +326,6 @@ const VehiclesList = () => {
                     </div>
                   </div>
 
-                  {/* Driver option */}
                   <div className="mt-4">
                     <div className="mb-1 text-xs font-semibold text-slate-600">
                       Driver Option
@@ -323,7 +341,6 @@ const VehiclesList = () => {
                     </select>
                   </div>
 
-                  {/* Seats */}
                   <div className="mt-4">
                     <div className="mb-2 text-xs font-semibold text-slate-600">
                       Seats
@@ -356,7 +373,6 @@ const VehiclesList = () => {
                     </div>
                   </div>
 
-                  {/* Transmission */}
                   <div className="mt-4">
                     <div className="mb-2 text-xs font-semibold text-slate-600">
                       Transmission
@@ -393,7 +409,11 @@ const VehiclesList = () => {
               <div className="text-sm font-semibold text-[#1E3A5F]">
                 {filteredVehicles.length} vehicles found
               </div>
-              <div className="mt-1 text-xs text-slate-500">Some message</div>
+              <div className="mt-1 text-xs text-slate-500">
+                {currentCategoryLabel
+                  ? `Showing results for ${currentCategoryLabel}`
+                  : "Browse available vehicles"}
+              </div>
             </div>
 
             <div className="mt-5">
