@@ -1,4 +1,5 @@
 const db = require("../models");
+const { Op } = require("sequelize");
 
 // Create review
 exports.createReview = async (req, res, next) => {
@@ -111,6 +112,41 @@ exports.getVehicleReviews = async (req, res, next) => {
       averageRating,
       reviews,
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Homepage testimonials
+exports.getHomepageTestimonials = async (req, res, next) => {
+  try {
+    const reviews = await db.Review.findAll({
+      where: {
+        comment: {
+          [Op.ne]: null,
+        },
+      },
+      include: [
+        {
+          model: db.User,
+          as: "user",
+          attributes: ["id", "firstName", "lastName"],
+        },
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          attributes: ["id", "title", "city"],
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+      limit: 5,
+    });
+
+    const testimonials = reviews.filter(
+      (review) => review.comment && String(review.comment).trim().length > 0,
+    );
+
+    return res.status(200).json({ testimonials });
   } catch (err) {
     next(err);
   }

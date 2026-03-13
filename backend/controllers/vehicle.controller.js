@@ -87,10 +87,31 @@ exports.getAllVehicles = async (req, res, next) => {
           as: "owner",
           attributes: ["id", "firstName", "lastName"],
         },
+        {
+          model: db.Review,
+          as: "reviews",
+          attributes: ["rating"],
+        },
       ],
     });
 
-    return res.status(200).json({ vehicles });
+    const vehiclesWithRatings = vehicles.map((v) => {
+      const reviewCount = v.reviews?.length || 0;
+
+      const rating =
+        reviewCount > 0
+          ? v.reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) /
+            reviewCount
+          : 0;
+
+      return {
+        ...v.toJSON(),
+        rating,
+        reviewCount,
+      };
+    });
+
+    return res.status(200).json({ vehicles: vehiclesWithRatings });
   } catch (err) {
     next(err);
   }
@@ -170,6 +191,28 @@ exports.checkVehicleAvailability = async (req, res, next) => {
     }
 
     return res.status(200).json({ available: true });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Get all available pickup cities
+exports.getPickupCities = async (req, res, next) => {
+  try {
+    const cities = await db.Vehicle.findAll({
+      attributes: [
+        [db.Sequelize.fn("DISTINCT", db.Sequelize.col("city")), "city"],
+      ],
+      where: {
+        availabilityStatus: "available",
+        approvalStatus: "approved",
+      },
+      order: [["city", "ASC"]],
+    });
+
+    const cityList = cities.map((c) => c.city);
+
+    return res.status(200).json({ cities: cityList });
   } catch (err) {
     next(err);
   }
