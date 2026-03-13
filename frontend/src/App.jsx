@@ -21,7 +21,6 @@ import OwnerVehicles from "./pages/owner/OwnerVehicles";
 import Bookings from "./pages/Bookings";
 import ProtectedRoute from "./components/layouts/ProtectedRoute";
 import Unauthorized from "./pages/Unauthorized";
-import CustomerProfile from "./pages/CustomerProfile";
 import OwnerBookings from "./pages/owner/OwnerBookings";
 import OwnerEarnings from "./pages/owner/OwnerEarnings";
 import OwnerReviews from "./pages/owner/OwnerReviews";
@@ -32,6 +31,8 @@ import KhaltiReturn from "./pages/KhaltiReturn";
 import BookingDetails from "./pages/BookingDetails";
 import AdminVehicles from "./pages/admin/AdminVehicles";
 import OwnerProfile from "./pages/owner/OwnerProfile";
+import CustomerProfile from "./pages/customer/CustomerProfile";
+import CustomerSettings from "./pages/customer/CustomerSettings";
 
 const App = () => {
   return (
@@ -47,7 +48,6 @@ const App = () => {
           <Route path="vehicles/:id" element={<VehicleDetails />} />
           <Route path="bookings" element={<Bookings />} />
           <Route path="/bookings/:id" element={<BookingDetails />} />
-          <Route path="customer" element={<CustomerProfile />} />
           <Route path="/khalti/callback" element={<KhaltiCallback />} />
           <Route path="/khalti/return" element={<KhaltiReturn />} />
         </Route>
@@ -67,6 +67,12 @@ const App = () => {
               <Route path="admin/users" element={<UsersManagement />} />
               <Route path="admin/users/:id" element={<UserDetails />} />
               <Route path="admin/vehicles" element={<AdminVehicles />} />
+            </Route>
+
+            {/* Customer only */}
+            <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
+              <Route path="customer/profile" element={<CustomerProfile />} />
+              <Route path="customer/settings" element={<CustomerSettings />} />
             </Route>
 
             {/* Owner only */}

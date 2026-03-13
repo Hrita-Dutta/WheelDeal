@@ -1,5 +1,5 @@
 import React from "react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import {
   Home,
   Calendar,
@@ -12,6 +12,8 @@ import {
   HelpCircle,
   LogOut,
 } from "lucide-react";
+import { useDispatch } from "react-redux";
+import { logout } from "../../../features/auth/authSlice";
 
 const linkClass = ({ isActive }) =>
   `block w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-colors ${
@@ -19,9 +21,16 @@ const linkClass = ({ isActive }) =>
   }`;
 
 const CustomerSidebar = () => {
+  const dispatch = useDispatch();
+  const nav = useNavigate();
+
+  const handleLogout = () => {
+    dispatch(logout());
+    nav("/login");
+  };
+
   return (
     <div className="w-56 bg-[#1E3A5F] min-h-screen p-4 flex flex-col">
-      {/* Logo */}
       <div className="mb-8">
         <h1 className="text-2xl font-bold">
           <span className="text-white">Customer</span>
@@ -29,7 +38,6 @@ const CustomerSidebar = () => {
         </h1>
       </div>
 
-      {/* Navigation */}
       <nav className="flex-1">
         <NavLink to="/customer/dashboard" className={linkClass}>
           <Home size={18} />
@@ -46,7 +54,7 @@ const CustomerSidebar = () => {
           <span className="text-sm font-medium">Favorites</span>
         </NavLink>
 
-        <NavLink to="/customer/vehicles" className={linkClass}>
+        <NavLink to="/vehicles" className={linkClass}>
           <List size={18} />
           <span className="text-sm font-medium">Browse Vehicles</span>
         </NavLink>
@@ -77,8 +85,10 @@ const CustomerSidebar = () => {
         </NavLink>
       </nav>
 
-      {/* Logout */}
-      <button className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors">
+      <button
+        onClick={handleLogout}
+        className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
+      >
         <LogOut size={18} />
         <span className="text-sm font-medium">Logout</span>
       </button>
