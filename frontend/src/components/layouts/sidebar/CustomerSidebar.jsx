@@ -44,7 +44,7 @@ const CustomerSidebar = () => {
           <span className="text-sm font-medium">Dashboard</span>
         </NavLink>
 
-        <NavLink to="/customer/bookings" className={linkClass}>
+        <NavLink to="/bookings" className={linkClass}>
           <Calendar size={18} />
           <span className="text-sm font-medium">My Bookings</span>
         </NavLink>

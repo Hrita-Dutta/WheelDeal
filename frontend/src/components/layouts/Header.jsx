@@ -188,7 +188,7 @@ const Header = () => {
                             </NavLink>
 
                             <NavLink
-                              to="/settings"
+                              to="customer/settings"
                               className="block px-4 py-2 text-sm text-[#1E3A5F] hover:bg-slate-50"
                               onClick={() => setIsProfileOpen(false)}
                             >

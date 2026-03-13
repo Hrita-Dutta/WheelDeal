@@ -33,6 +33,7 @@ import AdminVehicles from "./pages/admin/AdminVehicles";
 import OwnerProfile from "./pages/owner/OwnerProfile";
 import CustomerProfile from "./pages/customer/CustomerProfile";
 import CustomerSettings from "./pages/customer/CustomerSettings";
+import CustomerPayments from "./pages/customer/CustomerPayments";
 
 const App = () => {
   return (
@@ -73,6 +74,7 @@ const App = () => {
             <Route element={<ProtectedRoute allowedRoles={["customer"]} />}>
               <Route path="customer/profile" element={<CustomerProfile />} />
               <Route path="customer/settings" element={<CustomerSettings />} />
+              <Route path="customer/payments" element={<CustomerPayments />} />
             </Route>
 
             {/* Owner only */}
