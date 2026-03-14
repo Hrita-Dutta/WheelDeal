@@ -96,4 +96,25 @@ db.Review.belongsTo(db.Booking, {
   onUpdate: "CASCADE",
 });
 
+// Favourite
+db.User.hasMany(db.Favorite, {
+  foreignKey: "userId",
+  as: "favorites",
+});
+
+db.Favorite.belongsTo(db.User, {
+  foreignKey: "userId",
+  as: "user",
+});
+
+db.Vehicle.hasMany(db.Favorite, {
+  foreignKey: "vehicleId",
+  as: "favorites",
+});
+
+db.Favorite.belongsTo(db.Vehicle, {
+  foreignKey: "vehicleId",
+  as: "vehicle",
+});
+
 module.exports = db;
