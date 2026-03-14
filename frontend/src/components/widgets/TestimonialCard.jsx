@@ -15,7 +15,7 @@ const TestimonialCard = ({ testimonial }) => {
   return (
     <div className="rounded-2xl bg-white p-5 w-full lg:w-[31%] shadow-sm border border-slate-100">
       {/* Review text */}
-      <p className="p-3 font-light text-slate-600 min-h-[110px] leading-7">
+      <p className="p-3 font-light text-slate-600 min-h-28 leading-7">
         “{testimonial?.comment || "Great experience with WheelDeal."}”
       </p>
 
