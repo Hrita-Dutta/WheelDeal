@@ -36,13 +36,22 @@ import CustomerSettings from "./pages/customer/CustomerSettings";
 import CustomerPayments from "./pages/customer/CustomerPayments";
 import CustomerDashboard from "./pages/customer/CustomerDashboard";
 import CustomerFavorites from "./pages/customer/CustomerFavorites";
+import RoleRedirect from "./components/layouts/RoleRedirect";
+import AdminSettings from "./pages/admin/AdminSettings";
+import AdminProfile from "./pages/admin/AdminProfile";
 
 const App = () => {
   return (
     <>
       <Routes>
         {/* Main Layout */}
-        <Route element={<MainLayout />}>
+        <Route
+          element={
+            <RoleRedirect>
+              <MainLayout />
+            </RoleRedirect>
+          }
+        >
           <Route index element={<Home />} />
           <Route path="about" element={<AboutUs />} />
           <Route path="contact" element={<ContactUs />} />
@@ -70,6 +79,8 @@ const App = () => {
               <Route path="admin/users" element={<UsersManagement />} />
               <Route path="admin/users/:id" element={<UserDetails />} />
               <Route path="admin/vehicles" element={<AdminVehicles />} />
+              <Route path="admin/profile" element={<AdminProfile />} />
+              <Route path="admin/settings" element={<AdminSettings />} />
             </Route>
 
             {/* Customer only */}

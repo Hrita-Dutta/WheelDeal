@@ -10,6 +10,7 @@ import {
   Bell,
   Settings,
   LogOut,
+  User,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
 import { logout } from "../../../features/auth/authSlice";
@@ -72,6 +73,11 @@ const AdminSidebar = () => {
         <NavLink to="/admin/moderation" className={linkClass}>
           <Bell size={18} />
           <span className="text-sm font-medium">Moderation</span>
+        </NavLink>
+
+        <NavLink to="/admin/profile" className={linkClass}>
+          <User size={18} />
+          <span className="text-sm font-medium">Profile</span>
         </NavLink>
 
         <NavLink to="/admin/settings" className={linkClass}>
