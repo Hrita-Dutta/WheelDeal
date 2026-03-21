@@ -1,7 +1,11 @@
 import React, { useState } from "react";
+import axios from "axios";
 import Banner from "../components/widgets/Banner";
 import FollowUs from "../components/common/FollowUs";
 import { FiPhoneCall, FiMail, FiMapPin } from "react-icons/fi";
+import { showSuccess, showError } from "../utils/toast";
+
+const API_BASE = "http://localhost:8080/api";
 
 const ContactUs = () => {
   const subTitle = "GET IN TOUCH";
@@ -17,31 +21,47 @@ const ContactUs = () => {
     message: "",
   });
 
+  const [sending, setSending] = useState(false);
+
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
+    setFormData((prev) => ({
+      ...prev,
       [e.target.name]: e.target.value,
-    });
+    }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    console.log("Form submitted:", formData);
-    // Add your form submission logic here
+
+    try {
+      setSending(true);
+
+      const res = await axios.post(`${API_BASE}/contact`, formData);
+
+      showSuccess(res.data?.message || "Message sent successfully");
+
+      setFormData({
+        name: "",
+        email: "",
+        phone: "",
+        subject: "",
+        message: "",
+      });
+    } catch (err) {
+      showError(err.response?.data?.message || "Failed to send message");
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
-      {/* Banner Section */}
       <Banner title={title} subTitle={subTitle} description={descirption} />
 
-      {/* Main Content */}
       <section className="py-10 flex justify-center px-4">
         <div className="w-full lg:container px-6">
-          <div className="">
-            {/* Contact Information Cards */}
+          <div>
             <div className="lg:col-span-1 flex flex-col lg:flex-row justify-between items-baseline py-6 gap-6">
-              {/* Phone Card */}
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-shadow w-full lg:w-[25%]">
                 <div className="flex gap-5 items-center">
                   <div className="w-14 h-14 bg-orange-100 rounded-full flex items-center justify-center mb-4">
@@ -51,7 +71,7 @@ const ContactUs = () => {
                     <span className="text-[#64748B]">Call Us</span>
                     <a
                       href="tel:+9779800000000"
-                      className="text-[#1E3A5F] font-semibold hover:text-[#305c96] "
+                      className="text-[#1E3A5F] font-semibold hover:text-[#305c96]"
                     >
                       +977-9800000000
                     </a>
@@ -62,7 +82,6 @@ const ContactUs = () => {
                 </p>
               </div>
 
-              {/* Email Card */}
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-shadow w-full lg:w-[30%]">
                 <div className="flex gap-5 items-center">
                   <div className="w-14 h-14 bg-blue-100 rounded-full flex items-center justify-center mb-4">
@@ -72,7 +91,7 @@ const ContactUs = () => {
                     <span className="text-[#64748B]">Email Us</span>
                     <a
                       href="mailto:support@wheeldeal.com"
-                      className="text-[#1E3A5F] font-semibold hover:text-[#305c96] "
+                      className="text-[#1E3A5F] font-semibold hover:text-[#305c96]"
                     >
                       support@wheeldeal.com
                     </a>
@@ -83,7 +102,6 @@ const ContactUs = () => {
                 </p>
               </div>
 
-              {/* Office Card */}
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl transition-shadow w-full lg:w-[30%]">
                 <div className="flex gap-5 items-center">
                   <div className="w-14 h-14 bg-green-100 rounded-full flex items-center justify-center mb-4">
@@ -91,7 +109,7 @@ const ContactUs = () => {
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[#64748B]">Visit Us</span>
-                    <p className="text-[#1E3A5F] font-semibold hover:text-[#305c96] ">
+                    <p className="text-[#1E3A5F] font-semibold hover:text-[#305c96]">
                       Baneshwor, Kathmandu
                     </p>
                   </div>
@@ -100,22 +118,20 @@ const ContactUs = () => {
               </div>
             </div>
 
-            {/* Contact Form */}
             <div className="lg:col-span-2">
               <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-200">
-                <span className="font-bold  text-[#FF6D3A]">
+                <span className="font-bold text-[#FF6D3A]">
                   Send us a Message
                 </span>
-                <h2 className="text-3xl font-bold text-[#1E3A5F] mb-2 ">
+                <h2 className="text-3xl font-bold text-[#1E3A5F] mb-2">
                   Get in Touch
                 </h2>
                 <p className="text-[#64748B] mb-8">
                   Fill out the form below and we'll get back to you as soon as
-                  possible.{" "}
+                  possible.
                 </p>
 
                 <form onSubmit={handleSubmit} className="space-y-6">
-                  {/* Name and Email Row */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                       <label
@@ -135,6 +151,7 @@ const ContactUs = () => {
                         placeholder="Enter your name"
                       />
                     </div>
+
                     <div>
                       <label
                         htmlFor="email"
@@ -155,7 +172,6 @@ const ContactUs = () => {
                     </div>
                   </div>
 
-                  {/* Phone and Subject Row */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                       <label
@@ -174,10 +190,11 @@ const ContactUs = () => {
                         placeholder="+977-98XXXXXXXX"
                       />
                     </div>
+
                     <div>
                       <label
                         htmlFor="subject"
-                        className="block text-sm font-semibold text-[#1E3A5F] mb-2 "
+                        className="block text-sm font-semibold text-[#1E3A5F] mb-2"
                       >
                         Subject *
                       </label>
@@ -187,7 +204,7 @@ const ContactUs = () => {
                         value={formData.subject}
                         onChange={handleChange}
                         required
-                        className="w-full px-4 py-3 bg-[#E2E8F0] border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition-all "
+                        className="w-full px-4 py-3 bg-[#E2E8F0] border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition-all"
                       >
                         <option value="">Select a subject</option>
                         <option value="general">General Inquiry</option>
@@ -200,7 +217,6 @@ const ContactUs = () => {
                     </div>
                   </div>
 
-                  {/* Message */}
                   <div>
                     <label
                       htmlFor="message"
@@ -217,16 +233,16 @@ const ContactUs = () => {
                       rows="6"
                       className="w-full px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition-all resize-none bg-[#E2E8F0]"
                       placeholder="Tell us how we can help you..."
-                    ></textarea>
+                    />
                   </div>
 
-                  {/* Submit Button */}
                   <div>
                     <button
                       type="submit"
-                      className="w-full md:w-auto border px-8 py-4 bg-[#FF6D3A] hover:bg-transparent hover:text-[#FF6D3A] border-[#FF6D3A] text-white font-semibold rounded-xl transition duration-300 ease-in-out shadow-lg hover:shadow-xl"
+                      disabled={sending}
+                      className="w-full md:w-auto border px-8 py-4 bg-[#FF6D3A] hover:bg-transparent hover:text-[#FF6D3A] border-[#FF6D3A] text-white font-semibold rounded-xl transition duration-300 ease-in-out shadow-lg hover:shadow-xl disabled:opacity-60"
                     >
-                      Send Message
+                      {sending ? "Sending..." : "Send Message"}
                     </button>
                   </div>
                 </form>
@@ -236,10 +252,9 @@ const ContactUs = () => {
         </div>
       </section>
 
-      {/* Map Section */}
       <section className="py-8 px-4">
         <div className="flex flex-col items-center gap-5">
-          <h3 className="font-bold  text-4xl text-[#1E3A5F]">Find Us Here</h3>
+          <h3 className="font-bold text-4xl text-[#1E3A5F]">Find Us Here</h3>
           <div className="w-full lg:container border-2 border-[#E2E8F0] rounded-2xl">
             <iframe
               width="100%"
@@ -257,19 +272,18 @@ const ContactUs = () => {
         </div>
       </section>
 
-      {/* Business Hours */}
       <section className="py-16 bg-[#1E3A5F] px-4">
         <div className="container mx-auto px-6">
           <div className="max-w-3xl mx-auto text-center text-white">
-            <h2 className="text-3xl font-bold mb-8 ">Business Hours</h2>
+            <h2 className="text-3xl font-bold mb-8">Business Hours</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
               <div className="bg-white rounded-xl p-6 text-[#64748B]">
                 <h3 className="font-semibold text-xl mb-4 text-[#FF6D3A]">
                   Customer Support
                 </h3>
-                <p className="mb-2 text-[#64748B]">
+                <p className="mb-2">
                   Monday - Friday:{" "}
-                  <span className="font-bold">9: 00 AM - 6:00 PM</span>
+                  <span className="font-bold">9:00 AM - 6:00 PM</span>
                 </p>
                 <p className="mb-2">
                   Saturday:{" "}
@@ -297,7 +311,6 @@ const ContactUs = () => {
         </div>
       </section>
 
-      {/* Social Media */}
       <FollowUs />
     </div>
   );

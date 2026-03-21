@@ -1,9 +1,9 @@
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import carImg from "../../public/car/test.png";
 
 import SearchVehicle from "../components/common/SearchVehicle";
 import How from "../components/common/How";
-
 import Testimonials from "../components/common/Testimonials";
 import StartJourney from "../components/common/StartJourney";
 import CategoryCard from "../components/widgets/CategoryCard";
@@ -11,6 +11,15 @@ import FeaturedVehicles from "../components/common/FeaturedVehicles";
 
 const Home = () => {
   const nav = useNavigate();
+
+  const userFromRedux = useSelector((state) => state.auth.user);
+  const tokenFromRedux = useSelector((state) => state.auth.token);
+
+  const user =
+    userFromRedux || JSON.parse(localStorage.getItem("user") || "null");
+  const token = tokenFromRedux || localStorage.getItem("token");
+
+  const isLoggedIn = !!user && !!token;
 
   return (
     <>
@@ -54,7 +63,8 @@ const Home = () => {
       <How />
       <FeaturedVehicles />
       <Testimonials />
-      <StartJourney />
+
+      {!isLoggedIn && <StartJourney />}
     </>
   );
 };

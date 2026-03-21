@@ -1,6 +1,11 @@
 import React, { useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import tour from "../../../public/category/tour.jpg";
+import wedding from "../../../public/category/wedding.jpg";
+import luxury from "../../../public/category/luxury.jpg";
+import economy from "../../../public/category/economy.jpg";
+import electric from "../../../public/category/electric.jpg";
+import driver from "../../../public/category/withdriver.jpg";
 
 const CategoryCard = () => {
   const scrollRef = useRef(null);
@@ -20,35 +25,35 @@ const CategoryCard = () => {
         title: "Wedding Vehicles",
         desc: "Premium vehicles for special ceremonies",
         category: "wedding",
-        image: tour,
+        image: wedding,
       },
       {
         id: 3,
         title: "Luxury Vehicles",
         desc: "Executive and premium rides",
         category: "luxury",
-        image: tour,
+        image: luxury,
       },
       {
         id: 4,
         title: "Economy Vehicles",
         desc: "Affordable vehicles for daily use",
         category: "economy",
-        image: tour,
+        image: luxury,
       },
       {
         id: 5,
         title: "Electric Vehicles",
         desc: "Eco-friendly modern transport",
         category: "electric",
-        image: tour,
+        image: electric,
       },
       {
         id: 6,
         title: "With Driver",
         desc: "Vehicles available with chauffeur service",
         category: "with_driver",
-        image: tour,
+        image: driver,
       },
     ],
     [],

@@ -101,66 +101,6 @@ const CustomerPayments = () => {
     return { total, paid, unpaid, totalSpent };
   }, [paymentBookings]);
 
-  const handleSelectCash = async (bookingId) => {
-    try {
-      setActionLoadingId(bookingId);
-
-      await axios.patch(
-        `${API_BASE}/bookings/${bookingId}/payment-method`,
-        { paymentMethod: "cash" },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      await fetchBookings();
-    } catch (err) {
-      alert(err.response?.data?.message || err.message);
-    } finally {
-      setActionLoadingId(null);
-    }
-  };
-
-  const handlePayNow = async (bookingId) => {
-    try {
-      setActionLoadingId(bookingId);
-
-      await axios.patch(
-        `${API_BASE}/bookings/${bookingId}/payment-method`,
-        { paymentMethod: "online" },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      const res = await axios.post(
-        `${API_BASE}/payments/khalti/initiate`,
-        { bookingId },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      const paymentUrl = res.data?.paymentUrl;
-      if (!paymentUrl) {
-        alert("Payment URL not received");
-        setActionLoadingId(null);
-        return;
-      }
-
-      window.location.href = paymentUrl;
-    } catch (err) {
-      alert(err.response?.data?.message || err.message);
-      setActionLoadingId(null);
-    }
-  };
-
   const downloadInvoicePdf = async (bookingId) => {
     try {
       setActionLoadingId(bookingId);
@@ -218,11 +158,10 @@ const CustomerPayments = () => {
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-slate-800">Payments</h1>
         <p className="text-sm text-slate-500 mt-1">
-          Manage your booking payments and download invoices
+          View your booking payments and download invoices
         </p>
       </div>
 
-      {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
         <StatCard label="Total Bookings" value={stats.total} />
         <StatCard label="Paid" value={stats.paid} />
@@ -233,7 +172,6 @@ const CustomerPayments = () => {
         />
       </div>
 
-      {/* Table */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
           <h2 className="text-xl font-bold text-slate-800">Payment History</h2>
@@ -287,19 +225,8 @@ const CustomerPayments = () => {
                     const bookingStatus = String(
                       booking.status || "",
                     ).toLowerCase();
-                    const paymentMethod = String(
-                      booking.paymentMethod || "",
-                    ).toLowerCase();
 
                     const isPaid = paymentStatus === "paid";
-                    const isAccepted = bookingStatus === "accepted";
-                    const canPayOnline =
-                      isAccepted &&
-                      !isPaid &&
-                      (paymentMethod === "online" ||
-                        paymentStatus === "initiated" ||
-                        paymentMethod === "");
-                    const canChooseCash = isAccepted && !isPaid;
 
                     return (
                       <tr
@@ -348,30 +275,6 @@ const CustomerPayments = () => {
                               View
                             </button>
 
-                            {canChooseCash && (
-                              <button
-                                onClick={() => handleSelectCash(booking.id)}
-                                disabled={actionLoadingId === booking.id}
-                                className="px-3 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-                              >
-                                {actionLoadingId === booking.id
-                                  ? "Please wait..."
-                                  : "Cash"}
-                              </button>
-                            )}
-
-                            {canPayOnline && (
-                              <button
-                                onClick={() => handlePayNow(booking.id)}
-                                disabled={actionLoadingId === booking.id}
-                                className="px-3 py-2 rounded-lg bg-orange-500 text-sm font-medium text-white hover:bg-orange-600 disabled:opacity-60"
-                              >
-                                {actionLoadingId === booking.id
-                                  ? "Redirecting..."
-                                  : "Pay Now"}
-                              </button>
-                            )}
-
                             {isPaid && (
                               <button
                                 onClick={() => downloadInvoicePdf(booking.id)}
@@ -392,7 +295,6 @@ const CustomerPayments = () => {
               </table>
             </div>
 
-            {/* Pagination */}
             <div className="px-6 py-4 border-t border-slate-200 flex flex-col md:flex-row items-center justify-between gap-3">
               <p className="text-sm text-slate-500">
                 Page {currentPage} of {totalPages}
