@@ -1,5 +1,11 @@
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
+import axios from "axios";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
+import { showSuccess, showError } from "../../utils/toast";
+
+const API_BASE = "http://localhost:8080/api";
 
 const categoryConfig = {
   tour: {
@@ -30,6 +36,68 @@ const categoryConfig = {
 
 const VehicleCard = ({ vehicle }) => {
   const nav = useNavigate();
+
+  const tokenFromRedux = useSelector((state) => state.auth.token);
+  const userFromRedux = useSelector((state) => state.auth.user);
+
+  const token = tokenFromRedux || localStorage.getItem("token");
+
+  const storedUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("user") || "null");
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const role = userFromRedux?.role || storedUser?.role || null;
+
+  const [isFavorite, setIsFavorite] = useState(Boolean(vehicle?.isFavorite));
+  const [favoriteLoading, setFavoriteLoading] = useState(false);
+  const [favoriteInitialized, setFavoriteInitialized] = useState(false);
+
+  useEffect(() => {
+    setIsFavorite(Boolean(vehicle?.isFavorite));
+  }, [vehicle?.isFavorite]);
+
+  useEffect(() => {
+    const fetchFavoriteStatus = async () => {
+      if (!token || role !== "customer" || !vehicle?.id) {
+        setFavoriteInitialized(true);
+        return;
+      }
+
+      // if parent already passed isFavorite true, trust it
+      if (vehicle?.isFavorite === true) {
+        setIsFavorite(true);
+        setFavoriteInitialized(true);
+        return;
+      }
+
+      try {
+        const res = await axios.get(`${API_BASE}/favorites`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        const favorites = res.data?.favorites || [];
+        const exists = favorites.some(
+          (fav) =>
+            Number(fav.vehicleId) === Number(vehicle.id) ||
+            Number(fav.vehicle?.id) === Number(vehicle.id),
+        );
+
+        setIsFavorite(exists);
+      } catch (err) {
+        // don't block UI if this fails
+      } finally {
+        setFavoriteInitialized(true);
+      }
+    };
+
+    fetchFavoriteStatus();
+  }, [token, role, vehicle?.id, vehicle?.isFavorite]);
 
   const image = useMemo(() => {
     const arr = Array.isArray(vehicle?.imageUrls) ? vehicle.imageUrls : [];
@@ -66,6 +134,46 @@ const VehicleCard = ({ vehicle }) => {
     vehicle?.transmission ? String(vehicle.transmission).toUpperCase() : null,
   ].filter(Boolean);
 
+  const handleToggleFavorite = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!token) {
+      showError("Please login first");
+      nav("/login");
+      return;
+    }
+
+    if (role !== "customer") {
+      showError("Only customers can use favorites");
+      return;
+    }
+
+    try {
+      setFavoriteLoading(true);
+
+      const previous = isFavorite;
+      setIsFavorite(!previous);
+
+      const res = await axios.post(
+        `${API_BASE}/favorites/toggle`,
+        { vehicleId: vehicle.id },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      showSuccess(res.data?.message || "Favorites updated");
+    } catch (err) {
+      setIsFavorite((prev) => !prev);
+      showError(err.response?.data?.message || "Failed to update favorites");
+    } finally {
+      setFavoriteLoading(false);
+    }
+  };
+
   return (
     <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-lg transition flex flex-col h-full">
       {/* Image */}
@@ -89,6 +197,23 @@ const VehicleCard = ({ vehicle }) => {
         >
           {status === "available" ? "Available" : "Unavailable"}
         </div>
+
+        {/* Favorite Button bottom-left */}
+        {role === "customer" && (
+          <button
+            type="button"
+            onClick={handleToggleFavorite}
+            disabled={favoriteLoading || !favoriteInitialized}
+            className="absolute bottom-3 left-3 z-10 h-9 w-9 rounded-full bg-white/85 backdrop-blur-sm shadow-md flex items-center justify-center hover:bg-white transition disabled:opacity-60"
+            title={isFavorite ? "Remove from favorites" : "Add to favorites"}
+          >
+            {isFavorite ? (
+              <FaHeart className="text-rose-500 text-sm" />
+            ) : (
+              <FaRegHeart className="text-slate-700 text-sm" />
+            )}
+          </button>
+        )}
 
         {image ? (
           <img
@@ -115,7 +240,7 @@ const VehicleCard = ({ vehicle }) => {
             {vehicle?.vehicleType ? vehicle.vehicleType.toUpperCase() : ""}
           </p>
 
-          {/* Driver Option Badge */}
+          {/* Driver Option */}
           {driverLabel && (
             <div className="mt-2">
               <span className="inline-block rounded-full bg-[#1E3A5F]/10 px-3 py-1 text-[11px] font-semibold text-[#1E3A5F]">
@@ -124,7 +249,7 @@ const VehicleCard = ({ vehicle }) => {
             </div>
           )}
 
-          {/* Review Section */}
+          {/* Reviews */}
           <div className="mt-2 flex items-center gap-2 text-sm">
             {reviewCount > 0 ? (
               <>
@@ -143,7 +268,7 @@ const VehicleCard = ({ vehicle }) => {
             )}
           </div>
 
-          {/* Spec Badges */}
+          {/* Spec badges */}
           {badges.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-2">
               {badges.map((b) => (
@@ -158,7 +283,7 @@ const VehicleCard = ({ vehicle }) => {
           )}
         </div>
 
-        {/* Bottom Section */}
+        {/* Bottom section */}
         <div className="mt-auto pt-4">
           <div className="text-lg font-semibold text-[#1E3A5F]">
             NPR {Number(vehicle?.dailyRate || 0).toLocaleString()}

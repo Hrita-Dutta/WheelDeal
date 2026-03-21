@@ -37,4 +37,14 @@ router.delete(
   adminController.deleteUserForAdmin,
 );
 
+// Admin Settings
+router.get("/profile", isAuth, isAdmin, adminController.getAdminProfile);
+router.put("/profile", isAuth, isAdmin, adminController.updateAdminProfile);
+router.put(
+  "/change-password",
+  isAuth,
+  isAdmin,
+  adminController.changeAdminPassword,
+);
+
 module.exports = router;

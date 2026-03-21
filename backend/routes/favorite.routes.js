@@ -1,6 +1,6 @@
 const router = require("express").Router();
-const favoriteController = require("../controllers/favorite.controller");
-const isAuth = require("../middleware/isAuth");
+const favoriteController = require("../controllers/favorite.controller.js");
+const isAuth = require("../middlewares/isAuth.js");
 
 router.get("/", isAuth, favoriteController.getMyFavorites);
 

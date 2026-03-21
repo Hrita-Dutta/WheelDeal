@@ -7,12 +7,10 @@ module.exports = (sequelize, DataTypes) => {
         primaryKey: true,
         autoIncrement: true,
       },
-
       userId: {
         type: DataTypes.INTEGER,
         allowNull: false,
       },
-
       vehicleId: {
         type: DataTypes.INTEGER,
         allowNull: false,
@@ -21,6 +19,12 @@ module.exports = (sequelize, DataTypes) => {
     {
       timestamps: true,
       tableName: "favorites",
+      indexes: [
+        {
+          unique: true,
+          fields: ["userId", "vehicleId"],
+        },
+      ],
     },
   );
 

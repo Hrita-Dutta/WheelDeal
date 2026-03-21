@@ -32,10 +32,10 @@ const CustomerSidebar = () => {
   return (
     <div className="w-56 bg-[#1E3A5F] min-h-screen p-4 flex flex-col">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold">
+        <NavLink to="/" className="text-2xl font-bold">
           <span className="text-white">Customer</span>
           <span className="text-[#FF6D3A]">Panel</span>
-        </h1>
+        </NavLink>
       </div>
 
       <nav className="flex-1">

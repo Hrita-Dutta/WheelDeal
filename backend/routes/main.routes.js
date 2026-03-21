@@ -9,7 +9,6 @@ const adminRoutes = require("./admin.routes.js");
 const reviewRoutes = require("./review.routes.js");
 const customerRoutes = require("./customer.routes.js");
 const favoriteRoutes = require("./favorite.routes");
-s;
 
 router.use("/auth", authRoute);
 router.use("/owner", ownerRoute);

@@ -1,24 +1,6 @@
 const db = require("../models");
 const { Op } = require("sequelize");
-
-exports.getAllVehiclesForAdmin = async (req, res, next) => {
-  try {
-    const vehicles = await db.Vehicle.findAll({
-      include: [
-        {
-          model: db.User,
-          as: "owner",
-          attributes: ["id", "firstName", "lastName", "email", "phone"],
-        },
-      ],
-      order: [["createdAt", "DESC"]],
-    });
-
-    return res.status(200).json({ vehicles });
-  } catch (err) {
-    next(err);
-  }
-};
+const bcrypt = require("bcrypt");
 
 exports.getAllVehiclesForAdmin = async (req, res, next) => {
   try {
@@ -343,6 +325,149 @@ exports.deleteUserForAdmin = async (req, res, next) => {
 
     return res.status(200).json({
       message: "User deleted successfully",
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Settings
+exports.getAdminProfile = async (req, res, next) => {
+  try {
+    const admin = await db.User.findOne({
+      where: {
+        id: req.userId,
+        role: "admin",
+      },
+      attributes: [
+        "id",
+        "firstName",
+        "lastName",
+        "email",
+        "phone",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt",
+      ],
+    });
+
+    if (!admin) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
+
+    return res.status(200).json({ admin });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateAdminProfile = async (req, res, next) => {
+  try {
+    const admin = await db.User.findOne({
+      where: {
+        id: req.userId,
+        role: "admin",
+      },
+    });
+
+    if (!admin) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
+
+    const { firstName, lastName, email, phone } = req.body;
+
+    if (email && email !== admin.email) {
+      const existingEmail = await db.User.findOne({
+        where: { email },
+      });
+
+      if (existingEmail) {
+        return res.status(400).json({ message: "Email already in use" });
+      }
+    }
+
+    await admin.update({
+      firstName: firstName ?? admin.firstName,
+      lastName: lastName ?? admin.lastName,
+      email: email ?? admin.email,
+      phone: phone ?? admin.phone,
+    });
+
+    return res.status(200).json({
+      message: "Admin profile updated successfully",
+      admin: {
+        id: admin.id,
+        firstName: admin.firstName,
+        lastName: admin.lastName,
+        email: admin.email,
+        phone: admin.phone,
+        role: admin.role,
+        status: admin.status,
+        createdAt: admin.createdAt,
+        updatedAt: admin.updatedAt,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.changeAdminPassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword, confirmPassword } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        message:
+          "Current password, new password, and confirm password are required",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        message: "New password and confirm password do not match",
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        message: "New password must be at least 6 characters",
+      });
+    }
+
+    const admin = await db.User.findOne({
+      where: {
+        id: req.userId,
+        role: "admin",
+      },
+    });
+
+    if (!admin) {
+      return res.status(404).json({ message: "Admin not found" });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, admin.password);
+
+    if (!isMatch) {
+      return res.status(400).json({ message: "Current password is incorrect" });
+    }
+
+    const sameAsOld = await bcrypt.compare(newPassword, admin.password);
+    if (sameAsOld) {
+      return res.status(400).json({
+        message: "New password cannot be the same as current password",
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+    await admin.update({
+      password: hashedPassword,
+    });
+
+    return res.status(200).json({
+      message: "Password changed successfully",
     });
   } catch (err) {
     next(err);
