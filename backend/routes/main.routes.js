@@ -10,6 +10,7 @@ const reviewRoutes = require("./review.routes.js");
 const customerRoutes = require("./customer.routes.js");
 const favoriteRoutes = require("./favorite.routes.js");
 const contactRoutes = require("./contact.routes.js");
+const notificationRoutes = require("./notification.routes.js");
 
 router.use("/auth", authRoute);
 router.use("/owner", ownerRoute);
@@ -22,5 +23,6 @@ router.use("/reviews", reviewRoutes);
 router.use("/customer", customerRoutes);
 router.use("/favorites", favoriteRoutes);
 router.use("/contact", contactRoutes);
+router.use("/notifications", notificationRoutes);
 
 module.exports = router;

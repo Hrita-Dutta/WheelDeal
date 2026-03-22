@@ -102,11 +102,24 @@ exports.createBooking = async (req, res, next) => {
       status: "pending",
     });
 
+    // Customer notification
     await createNotification({
       userId: req.userId,
       title: "Booking Request Sent",
-      message: `Your booking request for ${vehicle.title || `${vehicle.brand} ${vehicle.model}`} has been submitted successfully.`,
+      message: `Your booking request for ${
+        vehicle.title || `${vehicle.brand} ${vehicle.model}`
+      } has been submitted successfully.`,
       type: "booking_created",
+    });
+
+    // Owner notification
+    await createNotification({
+      userId: vehicle.ownerId,
+      title: "New Booking Request",
+      message: `You received a new booking request for ${
+        vehicle.title || `${vehicle.brand} ${vehicle.model}`
+      }.`,
+      type: "owner_new_booking",
     });
 
     return res.status(201).json({ message: "Booking created", booking });
@@ -175,12 +188,26 @@ exports.cancelBooking = async (req, res, next) => {
     booking.status = "cancelled";
     await booking.save();
 
+    // Customer notification
     await createNotification({
       userId: booking.userId,
       title: "Booking Cancelled",
       message: `Your booking #${booking.id} has been cancelled.`,
       type: "booking_cancelled",
     });
+
+    // Owner notification
+    const vehicle = await db.Vehicle.findByPk(booking.vehicleId);
+    if (vehicle?.ownerId) {
+      await createNotification({
+        userId: vehicle.ownerId,
+        title: "Booking Cancelled",
+        message: `Customer cancelled booking #${booking.id} for ${
+          vehicle.title || `${vehicle.brand} ${vehicle.model}`
+        }.`,
+        type: "owner_booking_cancelled",
+      });
+    }
 
     return res.json({ booking });
   } catch (err) {
@@ -191,9 +218,25 @@ exports.cancelBooking = async (req, res, next) => {
 // Owner Accept
 exports.acceptBooking = async (req, res) => {
   try {
+    if (req.role !== "owner") {
+      return res
+        .status(403)
+        .json({ message: "Only owners can accept bookings" });
+    }
+
     const bookingId = req.params.id;
 
-    const booking = await db.Booking.findByPk(bookingId);
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId },
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId: req.userId },
+        },
+      ],
+    });
+
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
@@ -223,10 +266,26 @@ exports.acceptBooking = async (req, res) => {
 // Owner Reject
 exports.rejectBooking = async (req, res) => {
   try {
+    if (req.role !== "owner") {
+      return res
+        .status(403)
+        .json({ message: "Only owners can reject bookings" });
+    }
+
     const bookingId = req.params.id;
     const { reason } = req.body;
 
-    const booking = await db.Booking.findByPk(bookingId);
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId },
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId: req.userId },
+        },
+      ],
+    });
+
     if (!booking) {
       return res.status(404).json({ message: "Booking not found" });
     }
@@ -503,6 +562,13 @@ exports.confirmCashReceived = async (req, res, next) => {
       title: "Payment Successful",
       message: `Your cash payment for booking #${booking.id} has been confirmed.`,
       type: "payment_success",
+    });
+
+    await createNotification({
+      userId: req.userId,
+      title: "Payment Confirmed",
+      message: `Cash payment for booking #${booking.id} has been confirmed.`,
+      type: "owner_payment_confirmed",
     });
 
     return res.status(200).json({
