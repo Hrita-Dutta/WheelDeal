@@ -1,5 +1,6 @@
 const db = require("../models");
 const { Op } = require("sequelize");
+const createNotification = require("../utils/createNotification");
 
 const daysInclusive = (startDate, endDate) => {
   const s = new Date(startDate);
@@ -41,7 +42,9 @@ exports.createBooking = async (req, res, next) => {
     }
 
     const vehicle = await db.Vehicle.findByPk(vehicleId);
-    if (!vehicle) return res.status(404).json({ message: "Vehicle not found" });
+    if (!vehicle) {
+      return res.status(404).json({ message: "Vehicle not found" });
+    }
 
     if (vehicle.availabilityStatus === "unavailable") {
       return res
@@ -99,6 +102,13 @@ exports.createBooking = async (req, res, next) => {
       status: "pending",
     });
 
+    await createNotification({
+      userId: req.userId,
+      title: "Booking Request Sent",
+      message: `Your booking request for ${vehicle.title || `${vehicle.brand} ${vehicle.model}`} has been submitted successfully.`,
+      type: "booking_created",
+    });
+
     return res.status(201).json({ message: "Booking created", booking });
   } catch (err) {
     next(err);
@@ -140,6 +150,12 @@ exports.getMyBookings = async (req, res, next) => {
 
 exports.cancelBooking = async (req, res, next) => {
   try {
+    if (req.role !== "customer") {
+      return res
+        .status(403)
+        .json({ message: "Only customers can cancel bookings" });
+    }
+
     const bookingId = req.params.id;
 
     const booking = await db.Booking.findOne({
@@ -159,6 +175,13 @@ exports.cancelBooking = async (req, res, next) => {
     booking.status = "cancelled";
     await booking.save();
 
+    await createNotification({
+      userId: booking.userId,
+      title: "Booking Cancelled",
+      message: `Your booking #${booking.id} has been cancelled.`,
+      type: "booking_cancelled",
+    });
+
     return res.json({ booking });
   } catch (err) {
     next(err);
@@ -171,7 +194,9 @@ exports.acceptBooking = async (req, res) => {
     const bookingId = req.params.id;
 
     const booking = await db.Booking.findByPk(bookingId);
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
 
     if (booking.status !== "pending") {
       return res.status(400).json({ message: "Booking is not pending" });
@@ -181,6 +206,13 @@ exports.acceptBooking = async (req, res) => {
     booking.acceptedAt = new Date();
 
     await booking.save();
+
+    await createNotification({
+      userId: booking.userId,
+      title: "Booking Accepted",
+      message: `Your booking #${booking.id} has been accepted by the owner.`,
+      type: "booking_accepted",
+    });
 
     return res.json({ message: "Booking accepted", booking });
   } catch (err) {
@@ -195,7 +227,9 @@ exports.rejectBooking = async (req, res) => {
     const { reason } = req.body;
 
     const booking = await db.Booking.findByPk(bookingId);
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
 
     if (booking.status !== "pending") {
       return res.status(400).json({ message: "Booking is not pending" });
@@ -206,6 +240,15 @@ exports.rejectBooking = async (req, res) => {
     booking.rejectedReason = reason || null;
 
     await booking.save();
+
+    await createNotification({
+      userId: booking.userId,
+      title: "Booking Rejected",
+      message: reason
+        ? `Your booking #${booking.id} was rejected. Reason: ${reason}`
+        : `Your booking #${booking.id} was rejected by the owner.`,
+      type: "booking_rejected",
+    });
 
     return res.json({ message: "Booking rejected", booking });
   } catch (err) {
@@ -219,7 +262,9 @@ exports.chooseCashPayment = async (req, res, next) => {
     const { id } = req.params;
 
     const booking = await db.Booking.findOne({ where: { id } });
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
 
     if (booking.userId !== req.userId) {
       return res.status(403).json({ message: "Access denied" });
@@ -248,7 +293,9 @@ exports.startOnlinePayment = async (req, res, next) => {
     const { id } = req.params;
 
     const booking = await db.Booking.findOne({ where: { id } });
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
 
     if (booking.userId !== req.userId) {
       return res.status(403).json({ message: "Access denied" });
@@ -299,7 +346,9 @@ exports.updatePaymentMethod = async (req, res, next) => {
       where: { id: bookingId, userId: req.userId },
     });
 
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
 
     if (booking.status !== "accepted") {
       return res.status(400).json({
@@ -344,8 +393,9 @@ exports.getBookingById = async (req, res, next) => {
         ],
       });
 
-      if (!booking)
+      if (!booking) {
         return res.status(404).json({ message: "Booking not found" });
+      }
 
       return res.status(200).json({ booking });
     }
@@ -368,8 +418,9 @@ exports.getBookingById = async (req, res, next) => {
         ],
       });
 
-      if (!booking)
+      if (!booking) {
         return res.status(404).json({ message: "Booking not found" });
+      }
 
       return res.status(200).json({ booking });
     }
@@ -387,7 +438,9 @@ exports.getBookingById = async (req, res, next) => {
       ],
     });
 
-    if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
 
     return res.status(200).json({ booking });
   } catch (err) {
@@ -445,6 +498,13 @@ exports.confirmCashReceived = async (req, res, next) => {
 
     await booking.save();
 
+    await createNotification({
+      userId: booking.userId,
+      title: "Payment Successful",
+      message: `Your cash payment for booking #${booking.id} has been confirmed.`,
+      type: "payment_success",
+    });
+
     return res.status(200).json({
       message: "Cash payment confirmed successfully",
       booking,
@@ -495,6 +555,13 @@ exports.completeBooking = async (req, res, next) => {
     booking.status = "completed";
 
     await booking.save();
+
+    await createNotification({
+      userId: booking.userId,
+      title: "Trip Completed",
+      message: `Your trip for booking #${booking.id} has been marked as completed.`,
+      type: "booking_completed",
+    });
 
     return res.status(200).json({
       message: "Trip marked as completed successfully",

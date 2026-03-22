@@ -11,6 +11,10 @@ db.Vehicle = require("./vehicle.model")(sequelize, Sequelize.DataTypes);
 db.Booking = require("./booking.model")(sequelize, Sequelize.DataTypes);
 db.Review = require("./review.model")(sequelize, Sequelize.DataTypes);
 db.Favorite = require("./favorite.model")(sequelize, Sequelize.DataTypes);
+db.Notification = require("./notification.model")(
+  sequelize,
+  Sequelize.DataTypes,
+);
 
 // Associations
 // User -> Vehicle
@@ -121,6 +125,20 @@ db.Vehicle.hasMany(db.Favorite, {
 db.Favorite.belongsTo(db.Vehicle, {
   foreignKey: "vehicleId",
   as: "vehicle",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+
+db.User.hasMany(db.Notification, {
+  foreignKey: "userId",
+  as: "notifications",
+  onDelete: "CASCADE",
+  onUpdate: "CASCADE",
+});
+
+db.Notification.belongsTo(db.User, {
+  foreignKey: "userId",
+  as: "user",
   onDelete: "CASCADE",
   onUpdate: "CASCADE",
 });
