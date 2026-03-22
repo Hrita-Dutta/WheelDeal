@@ -39,6 +39,8 @@ import CustomerFavorites from "./pages/customer/CustomerFavorites";
 import RoleRedirect from "./components/layouts/RoleRedirect";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminProfile from "./pages/admin/AdminProfile";
+import CustomerNotifications from "./pages/customer/CustomerNotifications";
+import OwnerNotifications from "./pages/owner/OwnerNotifications";
 
 const App = () => {
   return (
@@ -89,6 +91,10 @@ const App = () => {
               <Route path="customer/settings" element={<CustomerSettings />} />
               <Route path="customer/payments" element={<CustomerPayments />} />
               <Route
+                path="customer/notifications"
+                element={<CustomerNotifications />}
+              />
+              <Route
                 path="customer/favorites"
                 element={<CustomerFavorites />}
               />
@@ -109,6 +115,10 @@ const App = () => {
               <Route path="owner/reviews" element={<OwnerReviews />} />
               <Route path="owner/settings" element={<OwnerSettings />} />
               <Route path="owner/profile" element={<OwnerProfile />} />
+              <Route
+                path="owner/notifications"
+                element={<OwnerNotifications />}
+              />
             </Route>
           </Route>
         </Route>
