@@ -12,6 +12,23 @@ const daysInclusive = (startDate, endDate) => {
   return Math.floor(diff) + 1;
 };
 
+const findBookingOverlap = ({ vehicleId, startDate, endDate, excludeBookingId }) =>
+  db.Booking.findOne({
+    where: {
+      vehicleId,
+      status: { [Op.in]: ["pending", "accepted"] },
+      ...(excludeBookingId ? { id: { [Op.ne]: excludeBookingId } } : {}),
+      [Op.or]: [
+        { startDate: { [Op.between]: [startDate, endDate] } },
+        { endDate: { [Op.between]: [startDate, endDate] } },
+        {
+          startDate: { [Op.lte]: startDate },
+          endDate: { [Op.gte]: endDate },
+        },
+      ],
+    },
+  });
+
 exports.createBooking = async (req, res, next) => {
   try {
     if (req.role !== "customer") {
@@ -52,20 +69,7 @@ exports.createBooking = async (req, res, next) => {
         .json({ message: "Vehicle is currently unavailable" });
     }
 
-    const overlap = await db.Booking.findOne({
-      where: {
-        vehicleId,
-        status: { [Op.in]: ["pending", "accepted"] },
-        [Op.or]: [
-          { startDate: { [Op.between]: [startDate, endDate] } },
-          { endDate: { [Op.between]: [startDate, endDate] } },
-          {
-            startDate: { [Op.lte]: startDate },
-            endDate: { [Op.gte]: endDate },
-          },
-        ],
-      },
-    });
+    const overlap = await findBookingOverlap({ vehicleId, startDate, endDate });
 
     if (overlap) {
       return res
@@ -110,6 +114,7 @@ exports.createBooking = async (req, res, next) => {
         vehicle.title || `${vehicle.brand} ${vehicle.model}`
       } has been submitted successfully.`,
       type: "booking_created",
+      link: `/bookings/${booking.id}`,
     });
 
     // Owner notification
@@ -123,6 +128,161 @@ exports.createBooking = async (req, res, next) => {
     });
 
     return res.status(201).json({ message: "Booking created", booking });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.modifyBooking = async (req, res, next) => {
+  try {
+    if (req.role !== "customer") {
+      return res
+        .status(403)
+        .json({ message: "Only customers can modify bookings" });
+    }
+
+    const bookingId = Number(req.params.id);
+    const { startDate, endDate } = req.body;
+
+    if (!bookingId) {
+      return res.status(400).json({ message: "Invalid booking id" });
+    }
+
+    if (!startDate || !endDate) {
+      return res
+        .status(400)
+        .json({ message: "startDate and endDate are required" });
+    }
+
+    if (new Date(endDate) < new Date(startDate)) {
+      return res
+        .status(400)
+        .json({ message: "endDate must be after startDate" });
+    }
+
+    const booking = await db.Booking.findOne({
+      where: { id: bookingId, userId: req.userId },
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+        },
+      ],
+    });
+
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+
+    if (!["pending", "accepted"].includes(String(booking.status || "").toLowerCase())) {
+      return res.status(400).json({
+        message: "Only pending or accepted bookings can be modified",
+      });
+    }
+
+    if (booking.paymentStatus === "paid") {
+      return res.status(400).json({
+        message: "Paid bookings cannot be modified",
+      });
+    }
+
+    if (
+      String(booking.status || "").toLowerCase() === "accepted" &&
+      !["unpaid", "failed"].includes(String(booking.paymentStatus || "").toLowerCase())
+    ) {
+      return res.status(400).json({
+        message:
+          "Accepted bookings cannot be modified after payment has been initiated",
+      });
+    }
+
+    const sameDates =
+      String(booking.startDate) === String(startDate) &&
+      String(booking.endDate) === String(endDate);
+
+    if (sameDates) {
+      return res.status(400).json({
+        message: "Please choose different dates to modify this booking",
+      });
+    }
+
+    if (booking.vehicle?.availabilityStatus === "unavailable") {
+      return res.status(409).json({
+        message: "Vehicle is currently unavailable",
+      });
+    }
+
+    const overlap = await findBookingOverlap({
+      vehicleId: booking.vehicleId,
+      startDate,
+      endDate,
+      excludeBookingId: booking.id,
+    });
+
+    if (overlap) {
+      return res.status(409).json({
+        message: "Vehicle is already booked for these new dates",
+      });
+    }
+
+    const days = daysInclusive(startDate, endDate);
+    if (days <= 0) {
+      return res.status(400).json({ message: "Invalid booking dates" });
+    }
+
+    const dailyRate = Number(booking.dailyRateAtBooking || 0);
+    const driverFeePerDay = Number(booking.driverFeePerDayAtBooking || 0);
+    const subtotal = dailyRate * days;
+    const driverFeeTotal =
+      booking.driverOption === "with_driver" ? driverFeePerDay * days : 0;
+    const grandTotal = subtotal + driverFeeTotal;
+    const wasAccepted = String(booking.status || "").toLowerCase() === "accepted";
+
+    booking.startDate = startDate;
+    booking.endDate = endDate;
+    booking.subtotal = subtotal;
+    booking.driverFeeTotal = driverFeeTotal;
+    booking.grandTotal = grandTotal;
+    booking.paymentAmount = 0;
+    booking.paymentRef = null;
+    booking.paidAt = null;
+    booking.paymentMethod = null;
+    booking.paymentStatus = "unpaid";
+
+    if (wasAccepted) {
+      booking.status = "pending";
+      booking.acceptedAt = null;
+    }
+
+    await booking.save();
+
+    await createNotification({
+      userId: booking.userId,
+      title: "Booking Updated",
+      message: wasAccepted
+        ? `Your booking #${booking.id} has been rescheduled and is waiting for owner approval again.`
+        : `Your booking #${booking.id} dates have been updated successfully.`,
+      type: "booking_updated",
+      link: `/bookings/${booking.id}`,
+    });
+
+    if (booking.vehicle?.ownerId) {
+      await createNotification({
+        userId: booking.vehicle.ownerId,
+        title: "Booking Modified",
+        message: wasAccepted
+          ? `Booking #${booking.id} was rescheduled by the customer and needs review again.`
+          : `Booking #${booking.id} was updated by the customer.`,
+        type: "owner_booking_updated",
+      });
+    }
+
+    return res.status(200).json({
+      message: wasAccepted
+        ? "Booking updated and sent back for owner approval"
+        : "Booking updated successfully",
+      booking,
+    });
   } catch (err) {
     next(err);
   }
@@ -179,6 +339,12 @@ exports.cancelBooking = async (req, res, next) => {
       return res.status(404).json({ message: "Booking not found" });
     }
 
+    if (booking.status !== "pending") {
+      return res.status(400).json({
+        message: "Only pending bookings can be cancelled",
+      });
+    }
+
     if (booking.paymentStatus === "paid") {
       return res
         .status(400)
@@ -194,6 +360,7 @@ exports.cancelBooking = async (req, res, next) => {
       title: "Booking Cancelled",
       message: `Your booking #${booking.id} has been cancelled.`,
       type: "booking_cancelled",
+      link: `/bookings/${booking.id}`,
     });
 
     // Owner notification
@@ -255,6 +422,7 @@ exports.acceptBooking = async (req, res) => {
       title: "Booking Accepted",
       message: `Your booking #${booking.id} has been accepted by the owner.`,
       type: "booking_accepted",
+      link: `/bookings/${booking.id}`,
     });
 
     return res.json({ message: "Booking accepted", booking });
@@ -307,6 +475,7 @@ exports.rejectBooking = async (req, res) => {
         ? `Your booking #${booking.id} was rejected. Reason: ${reason}`
         : `Your booking #${booking.id} was rejected by the owner.`,
       type: "booking_rejected",
+      link: `/bookings/${booking.id}`,
     });
 
     return res.json({ message: "Booking rejected", booking });
@@ -418,6 +587,13 @@ exports.updatePaymentMethod = async (req, res, next) => {
 
     if (booking.paymentStatus === "paid") {
       return res.status(400).json({ message: "Booking already paid" });
+    }
+
+    if (!["unpaid", "failed"].includes(String(booking.paymentStatus || ""))) {
+      return res.status(400).json({
+        message:
+          "Payment method cannot be changed after payment has been initiated",
+      });
     }
 
     booking.paymentMethod = paymentMethod;
@@ -562,6 +738,7 @@ exports.confirmCashReceived = async (req, res, next) => {
       title: "Payment Successful",
       message: `Your cash payment for booking #${booking.id} has been confirmed.`,
       type: "payment_success",
+      link: `/bookings/${booking.id}`,
     });
 
     await createNotification({
@@ -627,6 +804,7 @@ exports.completeBooking = async (req, res, next) => {
       title: "Trip Completed",
       message: `Your trip for booking #${booking.id} has been marked as completed.`,
       type: "booking_completed",
+      link: `/bookings/${booking.id}`,
     });
 
     return res.status(200).json({

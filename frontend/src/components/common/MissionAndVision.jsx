@@ -3,18 +3,24 @@ import { FaBullseye, FaEye } from "react-icons/fa";
 
 const MissionAndVision = () => {
   return (
-    <section className="py-16 bg-gray-50 px-4">
-      <div className="container mx-auto px-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-12 max-w-5xl mx-auto">
-          {/* Mission */}
-          <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-200">
-            <div className="w-16 h-16 bg-orange-100 rounded-full flex items-center justify-center mb-6">
+    <section className="wd-page-section bg-[var(--wd-surface-muted)]">
+      <div className="wd-page-container">
+        <div className="mx-auto mb-10 max-w-3xl text-center">
+          <span className="wd-kicker">Direction</span>
+          <h2 className="wd-section-title mt-3">Mission and Vision</h2>
+          <p className="wd-section-copy mt-4">
+            The project is built around practical trust, simple access, and a
+            better rental experience for both owners and customers.
+          </p>
+        </div>
+
+        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-8 md:grid-cols-2">
+          <div className="wd-card-lg p-8">
+            <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--wd-accent-soft)]">
               <FaBullseye className="text-2xl text-[#FF6D3A]" />
             </div>
-            <h3 className="text-2xl font-bold text-[#1E3A5F] mb-4">
-              My Mission
-            </h3>
-            <p className="text-gray-700 leading-relaxed">
+            <h3 className="mb-4 text-2xl font-bold text-[var(--wd-primary)]">My Mission</h3>
+            <p className="wd-section-copy">
               The goal of this project is to create a simple and safe way for
               people in Nepal to rent vehicles. I wanted to build something that
               helps vehicle owners share their vehicles and lets users explore
@@ -23,15 +29,12 @@ const MissionAndVision = () => {
             </p>
           </div>
 
-          {/* Vision */}
-          <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-200">
-            <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mb-6">
+          <div className="wd-card-lg p-8">
+            <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-full bg-[var(--wd-primary-soft)]">
               <FaEye className="text-2xl text-[#1E3A5F]" />
             </div>
-            <h3 className="text-2xl font-bold text-[#1E3A5F] mb-4">
-              My Vision
-            </h3>
-            <p className="text-gray-700 leading-relaxed">
+            <h3 className="mb-4 text-2xl font-bold text-[var(--wd-primary)]">My Vision</h3>
+            <p className="wd-section-copy">
               As a student project, I hope WheelDeal can grow into a helpful
               platform for people in Nepal to rent vehicles easily and safely.
               My aim is to build something trustworthy and simple, so every

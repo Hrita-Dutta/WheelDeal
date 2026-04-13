@@ -5,6 +5,7 @@ const createNotification = async ({
   title,
   message,
   type = "general",
+  link = null,
 }) => {
   if (!userId || !title || !message) return;
 
@@ -13,6 +14,7 @@ const createNotification = async ({
     title,
     message,
     type,
+    link,
   });
 };
 

@@ -40,7 +40,11 @@ const VehiclesList = () => {
   const [maxPrice, setMaxPrice] = useState(20000);
   const [seatsGroup, setSeatsGroup] = useState("any");
   const [transmission, setTransmission] = useState("any");
-  const [driverOption, setDriverOption] = useState("any");
+  const [driverOption, setDriverOption] = useState(
+    searchParams.get("driverOption") || "any",
+  );
+  const [tag, setTag] = useState(searchParams.get("tag") || "");
+  const [sortBy, setSortBy] = useState("recommended");
 
   const isFirstLoad = useRef(true);
   const priceTouched = useRef(false);
@@ -60,9 +64,20 @@ const VehiclesList = () => {
     if (endDate) nextParams.set("endDate", endDate);
     if (category) nextParams.set("category", category);
     if (type !== "All Types") nextParams.set("vehicleType", type);
+    if (driverOption !== "any") nextParams.set("driverOption", driverOption);
+    if (tag.trim()) nextParams.set("tag", tag.trim());
 
     setSearchParams(nextParams, { replace: true });
-  }, [location, startDate, endDate, category, type, setSearchParams]);
+  }, [
+    location,
+    startDate,
+    endDate,
+    category,
+    type,
+    driverOption,
+    tag,
+    setSearchParams,
+  ]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -78,6 +93,7 @@ const VehiclesList = () => {
           ...(location.trim() ? { city: location.trim() } : {}),
           ...(category ? { category } : {}),
           ...(type !== "All Types" ? { vehicleType: type } : {}),
+          ...(tag.trim() ? { tag: tag.trim() } : {}),
           ...(startDate && endDate ? { startDate, endDate } : {}),
         };
 
@@ -107,7 +123,7 @@ const VehiclesList = () => {
 
     fetchVehicles();
     return () => controller.abort();
-  }, [location, startDate, endDate, category, type]);
+  }, [location, startDate, endDate, category, type, tag]);
 
   const computedMaxPrice = useMemo(() => {
     const prices = vehicles
@@ -129,7 +145,7 @@ const VehiclesList = () => {
   }, [computedMaxPrice]);
 
   const filteredVehicles = useMemo(() => {
-    return vehicles.filter((v) => {
+    const nextVehicles = vehicles.filter((v) => {
       const price = Number(v.dailyRate || 0);
       const matchPrice =
         Number.isFinite(price) && price > 0 ? price <= maxPrice : true;
@@ -163,7 +179,33 @@ const VehiclesList = () => {
 
       return matchPrice && matchSeats && matchTransmission && matchDriver;
     });
-  }, [vehicles, maxPrice, seatsGroup, transmission, driverOption]);
+
+    const sortedVehicles = [...nextVehicles];
+
+    if (sortBy === "price_low") {
+      sortedVehicles.sort(
+        (a, b) => Number(a.dailyRate || 0) - Number(b.dailyRate || 0),
+      );
+    } else if (sortBy === "price_high") {
+      sortedVehicles.sort(
+        (a, b) => Number(b.dailyRate || 0) - Number(a.dailyRate || 0),
+      );
+    } else if (sortBy === "newest") {
+      sortedVehicles.sort(
+        (a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0),
+      );
+    } else {
+      sortedVehicles.sort((a, b) => {
+        const aAvailable = String(a.availabilityStatus || "").toLowerCase();
+        const bAvailable = String(b.availabilityStatus || "").toLowerCase();
+        if (aAvailable === "available" && bAvailable !== "available") return -1;
+        if (aAvailable !== "available" && bAvailable === "available") return 1;
+        return Number(a.dailyRate || 0) - Number(b.dailyRate || 0);
+      });
+    }
+
+    return sortedVehicles;
+  }, [vehicles, maxPrice, seatsGroup, transmission, driverOption, sortBy]);
 
   const clearAll = () => {
     priceTouched.current = false;
@@ -175,6 +217,7 @@ const VehiclesList = () => {
     setSeatsGroup("any");
     setTransmission("any");
     setDriverOption("any");
+    setTag("");
   };
 
   if (loading) return <FullPageLoading text="Loading vehicles..." />;
@@ -192,6 +235,18 @@ const VehiclesList = () => {
   const currentCategoryLabel = category
     ? categoryLabelMap[category] || category
     : "";
+
+  const activeFilters = [
+    location && `City: ${location}`,
+    currentCategoryLabel && `Category: ${currentCategoryLabel}`,
+    type !== "All Types" && `Type: ${type.toUpperCase()}`,
+    startDate && endDate && `${startDate} to ${endDate}`,
+    seatsGroup !== "any" && `Seats: ${seatsGroup}`,
+    transmission !== "any" && `Transmission: ${transmission}`,
+    driverOption !== "any" &&
+      `Driver: ${driverOption === "with_driver" ? "With Driver" : "Self Drive"}`,
+    tag.trim() && `Tag: ${tag.trim()}`,
+  ].filter(Boolean);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -290,6 +345,16 @@ const VehiclesList = () => {
                     <option value="van">van</option>
                     <option value="bike">bike</option>
                   </select>
+                </Field>
+
+                <Field label="Tag">
+                  <input
+                    type="text"
+                    value={tag}
+                    onChange={(e) => setTag(e.target.value)}
+                    placeholder="e.g. premium"
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
+                  />
                 </Field>
 
                 <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -405,14 +470,68 @@ const VehiclesList = () => {
 
           {/* Results */}
           <main className="lg:col-span-9">
-            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
-              <div className="text-sm font-semibold text-[#1E3A5F]">
-                {filteredVehicles.length} vehicles found
+            <div className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                  <div className="text-sm font-semibold text-[#1E3A5F]">
+                    {filteredVehicles.length} vehicles found
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {currentCategoryLabel
+                      ? `Showing results for ${currentCategoryLabel}`
+                      : "Browse available vehicles across categories and cities."}
+                  </div>
+
+                  {activeFilters.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {activeFilters.map((item) => (
+                        <span
+                          key={item}
+                          className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] font-semibold text-slate-600"
+                        >
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="w-full max-w-xs">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Sort Results
+                  </label>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700 outline-none focus:bg-white focus:border-slate-300"
+                  >
+                    <option value="recommended">Recommended</option>
+                    <option value="price_low">Price: Low to High</option>
+                    <option value="price_high">Price: High to Low</option>
+                    <option value="newest">Newest Listings</option>
+                  </select>
+                </div>
               </div>
-              <div className="mt-1 text-xs text-slate-500">
-                {currentCategoryLabel
-                  ? `Showing results for ${currentCategoryLabel}`
-                  : "Browse available vehicles"}
+
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <StatChip
+                  label="Available today"
+                  value={
+                    vehicles.filter(
+                      (v) =>
+                        String(v.availabilityStatus || "").toLowerCase() ===
+                        "available",
+                    ).length
+                  }
+                />
+                <StatChip
+                  label="Cities"
+                  value={cityOptions.length || "—"}
+                />
+                <StatChip
+                  label="Date filter"
+                  value={startDate && endDate ? "Applied" : "Not set"}
+                />
               </div>
             </div>
 
@@ -424,8 +543,21 @@ const VehiclesList = () => {
               </div>
 
               {filteredVehicles.length === 0 && (
-                <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 text-slate-600">
-                  No vehicles found.
+                <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-8 text-center">
+                  <div className="text-lg font-semibold text-[#1E3A5F]">
+                    No vehicles match these filters
+                  </div>
+                  <div className="mt-2 text-sm text-slate-500">
+                    Try widening your dates, changing the city, or clearing a
+                    few filters to see more listings.
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearAll}
+                    className="mt-5 rounded-xl bg-[#1E3A5F] px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+                  >
+                    Reset Filters
+                  </button>
                 </div>
               )}
             </div>
@@ -441,6 +573,17 @@ function Field({ label, children, className = "" }) {
     <div className={className}>
       <div className="mb-1 text-xs font-semibold text-slate-600">{label}</div>
       {children}
+    </div>
+  );
+}
+
+function StatChip({ label, value }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+      <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+        {label}
+      </div>
+      <div className="mt-2 text-lg font-bold text-[#1E3A5F]">{value}</div>
     </div>
   );
 }

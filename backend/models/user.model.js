@@ -9,6 +9,7 @@ module.exports = (sequelize, DataTypes) => {
 
       email: { type: DataTypes.STRING, allowNull: false, unique: true },
       phone: { type: DataTypes.STRING, allowNull: false },
+      image: { type: DataTypes.STRING, allowNull: true },
 
       password: { type: DataTypes.STRING, allowNull: false },
 

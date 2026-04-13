@@ -1,6 +1,20 @@
 import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import axios from "axios";
 
+const persistAuthState = (state) => {
+  if (state.token) {
+    localStorage.setItem("token", state.token);
+  } else {
+    localStorage.removeItem("token");
+  }
+
+  if (state.user) {
+    localStorage.setItem("user", JSON.stringify(state.user));
+  } else {
+    localStorage.removeItem("user");
+  }
+};
+
 // Async login action
 export const loginUser = createAsyncThunk(
   "auth/loginUser",
@@ -32,8 +46,21 @@ const authSlice = createSlice({
     logout: (state) => {
       state.user = null;
       state.token = null;
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      persistAuthState(state);
+    },
+    updateCurrentUser: (state, action) => {
+      if (!state.user) return;
+
+      state.user = {
+        ...state.user,
+        ...action.payload,
+        userId:
+          action.payload.userId ||
+          action.payload.id?.toString() ||
+          state.user.userId,
+      };
+
+      persistAuthState(state);
     },
   },
   extraReducers: (builder) => {
@@ -51,13 +78,12 @@ const authSlice = createSlice({
           firstName: action.payload.firstName,
           lastName: action.payload.lastName,
           email: action.payload.email,
+          image: action.payload.image || null,
           role: action.payload.role,
           status: action.payload.status,
         };
 
-        // persist token
-        localStorage.setItem("token", action.payload.token);
-        localStorage.setItem("user", JSON.stringify(state.user));
+        persistAuthState(state);
       })
       .addCase(loginUser.rejected, (state, action) => {
         state.loading = false;
@@ -66,5 +92,5 @@ const authSlice = createSlice({
   },
 });
 
-export const { logout } = authSlice.actions;
+export const { logout, updateCurrentUser } = authSlice.actions;
 export default authSlice.reducer;

@@ -7,6 +7,7 @@ exports.getAllVehicles = async (req, res, next) => {
       city,
       vehicleType,
       category,
+      tag,
       minRate,
       maxRate,
       q,
@@ -32,6 +33,10 @@ exports.getAllVehicles = async (req, res, next) => {
     // Category
     if (category && category.trim()) {
       where.category = category.trim().toLowerCase();
+    }
+
+    if (tag && tag.trim()) {
+      where.tags = { [Op.contains]: [tag.trim().toLowerCase()] };
     }
 
     // Rate range

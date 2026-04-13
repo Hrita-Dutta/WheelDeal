@@ -15,6 +15,7 @@ exports.getCustomerProfile = async (req, res, next) => {
         "lastName",
         "email",
         "phone",
+        "image",
         "role",
         "status",
         "createdAt",
@@ -46,7 +47,7 @@ exports.updateCustomerProfile = async (req, res, next) => {
       return res.status(404).json({ message: "Customer not found" });
     }
 
-    const { firstName, lastName, email, phone } = req.body;
+    const { firstName, lastName, email, phone, image } = req.body;
 
     if (email && email !== customer.email) {
       const existingEmail = await db.User.findOne({
@@ -63,6 +64,7 @@ exports.updateCustomerProfile = async (req, res, next) => {
       lastName: lastName ?? customer.lastName,
       email: email ?? customer.email,
       phone: phone ?? customer.phone,
+      image: image ?? customer.image,
     });
 
     return res.status(200).json({
@@ -73,6 +75,7 @@ exports.updateCustomerProfile = async (req, res, next) => {
         lastName: customer.lastName,
         email: customer.email,
         phone: customer.phone,
+        image: customer.image,
         role: customer.role,
         status: customer.status,
         createdAt: customer.createdAt,

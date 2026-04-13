@@ -10,6 +10,7 @@ import Login from "./pages/auth/Login";
 import AboutUs from "./pages/AboutUs";
 import ContactUs from "./pages/ContactUs";
 import FAQ from "./pages/FAQ";
+import TermsAndConditions from "./pages/TermsAndConditions";
 import DashboardLayout from "./components/layouts/DashboardLayout";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import UsersManagement from "./pages/admin/UsersManagement";
@@ -22,7 +23,6 @@ import Bookings from "./pages/Bookings";
 import ProtectedRoute from "./components/layouts/ProtectedRoute";
 import Unauthorized from "./pages/Unauthorized";
 import OwnerBookings from "./pages/owner/OwnerBookings";
-import OwnerEarnings from "./pages/owner/OwnerEarnings";
 import OwnerReviews from "./pages/owner/OwnerReviews";
 import OwnerSettings from "./pages/owner/OwnerSettings";
 import AddVehicle from "./pages/owner/OwnerAddVehicle";
@@ -39,8 +39,12 @@ import CustomerFavorites from "./pages/customer/CustomerFavorites";
 import RoleRedirect from "./components/layouts/RoleRedirect";
 import AdminSettings from "./pages/admin/AdminSettings";
 import AdminProfile from "./pages/admin/AdminProfile";
+import AdminNotifications from "./pages/admin/AdminNotifications";
+import AdminReviews from "./pages/admin/AdminReviews";
 import CustomerNotifications from "./pages/customer/CustomerNotifications";
 import OwnerNotifications from "./pages/owner/OwnerNotifications";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
 
 const App = () => {
   return (
@@ -58,6 +62,7 @@ const App = () => {
           <Route path="about" element={<AboutUs />} />
           <Route path="contact" element={<ContactUs />} />
           <Route path="faq" element={<FAQ />} />
+          <Route path="terms" element={<TermsAndConditions />} />
           <Route path="vehicles" element={<VehiclesList />} />
           <Route path="vehicles/:id" element={<VehicleDetails />} />
           <Route path="bookings" element={<Bookings />} />
@@ -71,6 +76,8 @@ const App = () => {
         <Route element={<AuthLayout />}>
           <Route path="register" element={<Register />} />
           <Route path="login" element={<Login />} />
+          <Route path="forgot-password" element={<ForgotPassword />} />
+          <Route path="reset-password/:token" element={<ResetPassword />} />
         </Route>
 
         <Route element={<ProtectedRoute />}>
@@ -81,6 +88,11 @@ const App = () => {
               <Route path="admin/users" element={<UsersManagement />} />
               <Route path="admin/users/:id" element={<UserDetails />} />
               <Route path="admin/vehicles" element={<AdminVehicles />} />
+              <Route path="admin/reviews" element={<AdminReviews />} />
+              <Route
+                path="admin/notifications"
+                element={<AdminNotifications />}
+              />
               <Route path="admin/profile" element={<AdminProfile />} />
               <Route path="admin/settings" element={<AdminSettings />} />
             </Route>
@@ -111,7 +123,6 @@ const App = () => {
               <Route path="owner/vehicles/add" element={<AddVehicle />} />
               <Route path="owner/vehicles/edit/:id" element={<AddVehicle />} />
               <Route path="owner/bookings" element={<OwnerBookings />} />
-              <Route path="owner/earnings" element={<OwnerEarnings />} />
               <Route path="owner/reviews" element={<OwnerReviews />} />
               <Route path="owner/settings" element={<OwnerSettings />} />
               <Route path="owner/profile" element={<OwnerProfile />} />

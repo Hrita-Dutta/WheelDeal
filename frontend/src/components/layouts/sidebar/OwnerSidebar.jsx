@@ -4,7 +4,6 @@ import {
   Home,
   Car,
   Calendar,
-  DollarSign,
   Star,
   User,
   Settings,
@@ -19,8 +18,8 @@ import { logout } from "../../../features/auth/authSlice";
 const API_BASE = "http://localhost:8080/api";
 
 const linkClass = ({ isActive }) =>
-  `block w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-colors ${
-    isActive ? "bg-white text-[#FF6D3A]" : "text-gray-400 hover:bg-[#112237]"
+  `wd-panel-link ${
+    isActive ? "wd-panel-link-active" : ""
   }`;
 
 const OwnerSidebar = () => {
@@ -60,11 +59,23 @@ const OwnerSidebar = () => {
       fetchUnreadCount();
     };
 
+    const handleNotificationsUpdated = () => {
+      fetchUnreadCount();
+    };
+
     window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener(
+      "notifications-updated",
+      handleNotificationsUpdated,
+    );
 
     return () => {
       clearInterval(interval);
       window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener(
+        "notifications-updated",
+        handleNotificationsUpdated,
+      );
     };
   }, [fetchUnreadCount]);
 
@@ -74,11 +85,11 @@ const OwnerSidebar = () => {
   };
 
   return (
-    <div className="w-56 bg-[#1E3A5F] min-h-screen p-4 flex flex-col">
+    <div className="wd-panel-sidebar">
       <div className="mb-8">
-        <NavLink to="/owner/dashboard" className="text-2xl font-bold">
+        <NavLink to="/owner/dashboard" className="wd-panel-brand">
           <span className="text-white">Owner</span>
-          <span className="text-[#FF6D3A]">Panel</span>
+          <span className="text-[var(--wd-accent)]">Panel</span>
         </NavLink>
       </div>
 
@@ -103,11 +114,6 @@ const OwnerSidebar = () => {
           <span className="text-sm font-medium">Bookings</span>
         </NavLink>
 
-        <NavLink to="/owner/earnings" className={linkClass}>
-          <DollarSign size={18} />
-          <span className="text-sm font-medium">Earnings</span>
-        </NavLink>
-
         <NavLink to="/owner/reviews" className={linkClass}>
           <Star size={18} />
           <span className="text-sm font-medium">Reviews</span>
@@ -119,7 +125,7 @@ const OwnerSidebar = () => {
             <span className="text-sm font-medium">Notifications</span>
 
             {unreadCount > 0 && (
-              <span className="ml-2 min-w-6 h-6 px-2 flex items-center justify-center bg-red-500 text-white text-xs font-bold rounded-full">
+              <span className="wd-panel-badge ml-2">
                 {unreadCount}
               </span>
             )}
@@ -139,7 +145,7 @@ const OwnerSidebar = () => {
 
       <button
         onClick={handleLogout}
-        className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
+        className="wd-panel-logout"
       >
         <LogOut size={18} />
         <span className="text-sm font-medium">Logout</span>

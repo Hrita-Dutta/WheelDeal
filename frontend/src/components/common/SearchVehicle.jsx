@@ -70,21 +70,23 @@ const SearchVehicle = () => {
   };
 
   return (
-    <section className="bg-[#1E3A5F] flex justify-center px-4">
-      <div className="py-8 w-full lg:container">
-        <div className="flex bg-white rounded-2xl shadow-sm">
+    <section className="wd-hero-banner flex justify-center px-4">
+      <div className="wd-page-container py-8">
+        <div className="wd-card-lg flex">
           <form
             onSubmit={handleSearch}
             className="flex flex-col lg:flex-row px-4 lg:px-10 py-5 gap-5 items-center w-full justify-center"
           >
             {/* Pickup Location */}
             <div className="flex flex-col gap-2 w-full lg:w-auto">
-              <label className="text-[#94A3B8]">Pickup Location</label>
+              <label className="text-sm font-medium text-[var(--wd-text-muted)]">
+                Pickup Location
+              </label>
               <select
                 name="city"
                 value={formData.city}
                 onChange={handleChange}
-                className="bg-[#F8FAFC] px-5 py-3 rounded-2xl w-full outline-none border border-transparent focus:border-slate-300"
+                className="wd-select px-5 py-3"
               >
                 <option value="">
                   {loadingCities ? "Loading cities..." : "Select City"}
@@ -97,46 +99,52 @@ const SearchVehicle = () => {
               </select>
             </div>
 
-            <div className="hidden lg:block border-l h-12 border-[#E2E8F0]"></div>
+            <div className="hidden h-12 border-l border-[var(--wd-border)] lg:block"></div>
 
             {/* Pickup Date */}
             <div className="flex flex-col gap-2 w-full lg:w-auto">
-              <label className="text-[#94A3B8]">Pickup Date</label>
+              <label className="text-sm font-medium text-[var(--wd-text-muted)]">
+                Pickup Date
+              </label>
               <input
                 type="date"
                 name="startDate"
                 min={today}
                 value={formData.startDate}
                 onChange={handleChange}
-                className="bg-[#F8FAFC] px-5 py-3 rounded-2xl w-full outline-none border border-transparent focus:border-slate-300"
+                className="wd-input px-5 py-3"
               />
             </div>
 
-            <div className="hidden lg:block border-l h-12 border-[#E2E8F0]"></div>
+            <div className="hidden h-12 border-l border-[var(--wd-border)] lg:block"></div>
 
             {/* Return Date */}
             <div className="flex flex-col gap-2 w-full lg:w-auto">
-              <label className="text-[#94A3B8]">Return Date</label>
+              <label className="text-sm font-medium text-[var(--wd-text-muted)]">
+                Return Date
+              </label>
               <input
                 type="date"
                 name="endDate"
                 min={formData.startDate || today}
                 value={formData.endDate}
                 onChange={handleChange}
-                className="bg-[#F8FAFC] px-5 py-3 rounded-2xl w-full outline-none border border-transparent focus:border-slate-300"
+                className="wd-input px-5 py-3"
               />
             </div>
 
-            <div className="hidden lg:block border-l h-12 border-[#E2E8F0]"></div>
+            <div className="hidden h-12 border-l border-[var(--wd-border)] lg:block"></div>
 
             {/* Vehicle Type */}
             <div className="flex flex-col gap-2 w-full lg:w-auto">
-              <label className="text-[#94A3B8]">Vehicle Type</label>
+              <label className="text-sm font-medium text-[var(--wd-text-muted)]">
+                Vehicle Type
+              </label>
               <select
                 name="vehicleType"
                 value={formData.vehicleType}
                 onChange={handleChange}
-                className="bg-[#F8FAFC] px-5 py-3 rounded-2xl w-full outline-none border border-transparent focus:border-slate-300"
+                className="wd-select px-5 py-3"
               >
                 <option value="">Select Vehicle</option>
                 <option value="car">Car</option>
@@ -149,7 +157,7 @@ const SearchVehicle = () => {
             {/* Search Button */}
             <button
               type="submit"
-              className="bg-[#FF6D3A] border text-white px-5 py-3 rounded-xl w-full lg:w-fit hover:bg-white hover:text-[#FF6D3A] hover:border-[#FF6D3A] transition duration-300 ease-in-out"
+              className="wd-btn-primary w-full px-5 py-3 text-sm lg:w-fit"
             >
               Search Vehicles
             </button>

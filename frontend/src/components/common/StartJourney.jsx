@@ -5,32 +5,33 @@ const StartJourney = () => {
   const nav = useNavigate();
 
   return (
-    <>
-      <section className="bg-[#1E3A5F]">
-        <div className="flex flex-col items-center p-12 gap-3">
-          <h2 className="text-white text-3xl lg:text-[40px]  font-bold text-center">
-            Ready to Start Your Journey?{" "}
-          </h2>
-          <p className="text-base lg:text-[18px] text-[#94A3B8] font-light text-center">
-            Join 10,000+ satisfied customers. Book your perfect ride today.{" "}
-          </p>
-          <div
-            onClick={() => nav("/register")}
-            className="flex flex-col lg:flex-row gap-6 mt-3 w-full lg:w-auto"
+    <section className="wd-hero-banner">
+      <div className="wd-page-container flex flex-col items-center gap-4 py-14 text-center">
+        <h2 className="max-w-3xl text-3xl font-bold tracking-tight text-white lg:text-[40px]">
+          Ready to Start Your Journey?
+        </h2>
+        <p className="max-w-2xl text-base text-slate-300 lg:text-lg">
+          Join the growing WheelDeal community and book or list with a more
+          consistent, trusted rental experience.
+        </p>
+        <div className="mt-3 flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
+          <button
+            type="button"
+            onClick={() => nav("/vehicles")}
+            className="wd-btn-primary w-full px-8 py-4 text-sm sm:w-auto"
           >
-            <button className="border-2 border-transparent bg-[#FF6D3A] py-4 px-10 text-white font-bold rounded-xl hover:bg-transparent hover:border-white transition duration-300 ease-in-out w-full lg:w-auto">
-              Browse Vechicles
-            </button>
-            <button
-              onClick={() => nav("/login")}
-              className="border-2 border-white bg-transparent py-4 px-10 text-white font-bold rounded-xl hover:bg-[#FF6D3A] hover:border-transparent transition duration-300 ease-in-out w-full lg:w-auto"
-            >
-              List Your Vehicle
-            </button>
-          </div>
+            Browse Vehicles
+          </button>
+          <button
+            type="button"
+            onClick={() => nav("/register")}
+            className="rounded-xl border border-white/18 bg-white/10 px-8 py-4 text-sm font-semibold text-white backdrop-blur-sm hover:bg-white/16"
+          >
+            List Your Vehicle
+          </button>
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 };
 

@@ -2,6 +2,7 @@ const router = require("express").Router();
 const isAuth = require("../middlewares/isAuth.js");
 const isAdmin = require("../middlewares/isAdmin.js");
 const adminController = require("../controllers/admin.controller.js");
+const reviewController = require("../controllers/review.controller.js");
 
 // Dashboard
 router.get("/dashboard", isAuth, isAdmin, adminController.getAdminDashboard);
@@ -35,6 +36,14 @@ router.delete(
   isAuth,
   isAdmin,
   adminController.deleteUserForAdmin,
+);
+
+router.get("/reviews", isAuth, isAdmin, reviewController.getAllReviewsForAdmin);
+router.patch(
+  "/reviews/:id/moderation",
+  isAuth,
+  isAdmin,
+  reviewController.moderateReview,
 );
 
 // Admin Settings

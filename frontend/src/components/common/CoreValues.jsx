@@ -8,58 +8,55 @@ import {
 
 const CoreValues = () => {
   return (
-    <section className="py-16 bg-white">
-      <div className="container mx-auto">
-        <h2 className="text-3xl font-bold text-[#1E3A5F] mb-12 text-center">
-          Our Core Values
-        </h2>
+    <section className="wd-page-section bg-white">
+      <div className="wd-page-container">
+        <div className="mx-auto mb-12 max-w-3xl text-center">
+          <span className="wd-kicker">Foundation</span>
+          <h2 className="wd-section-title mt-3">Our Core Values</h2>
+          <p className="wd-section-copy mt-4">
+            The platform design, workflows, and trust model are shaped by a
+            small set of principles that stay consistent across every role.
+          </p>
+        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-8 max-w-6xl mx-auto">
-          {/* Trust */}
-          <div className="text-center">
-            <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="wd-card p-6 text-center">
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-emerald-50">
               <FaCheckCircle className="text-3xl text-green-600" />
             </div>
-            <h3 className="text-xl font-bold text-[#1E3A5F] mb-2">Trust</h3>
-            <p className="text-gray-600 text-sm">
+            <h3 className="mb-2 text-xl font-bold text-[var(--wd-primary)]">Trust</h3>
+            <p className="text-sm text-[var(--wd-text-muted)]">
               We verify every vehicle and user to ensure safe, reliable
               experiences.
             </p>
           </div>
 
-          {/* Transparency */}
-          <div className="text-center">
-            <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="wd-card p-6 text-center">
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-blue-50">
               <FaSearch className="text-3xl text-blue-600" />
             </div>
-            <h3 className="text-xl font-bold text-[#1E3A5F] mb-2">
-              Transparency
-            </h3>
-            <p className="text-gray-600 text-sm">
+            <h3 className="mb-2 text-xl font-bold text-[var(--wd-primary)]">Transparency</h3>
+            <p className="text-sm text-[var(--wd-text-muted)]">
               Clear pricing, honest reviews, and no hidden fees.
             </p>
           </div>
 
-          {/* Innovation */}
-          <div className="text-center">
-            <div className="w-20 h-20 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="wd-card p-6 text-center">
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[var(--wd-accent-soft)]">
               <FaLightbulb className="text-3xl text-[#FF6D3A]" />
             </div>
-            <h3 className="text-xl font-bold text-[#1E3A5F] mb-2">
-              Innovation
-            </h3>
-            <p className="text-gray-600 text-sm">
+            <h3 className="mb-2 text-xl font-bold text-[var(--wd-primary)]">Innovation</h3>
+            <p className="text-sm text-[var(--wd-text-muted)]">
               Continuously improving our platform with new features.
             </p>
           </div>
 
-          {/* Community */}
-          <div className="text-center">
-            <div className="w-20 h-20 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+          <div className="wd-card p-6 text-center">
+            <div className="mx-auto mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-amber-50">
               <FaHandshake className="text-3xl text-yellow-600" />
             </div>
-            <h3 className="text-xl font-bold text-[#1E3A5F] mb-2">Community</h3>
-            <p className="text-gray-600 text-sm">
+            <h3 className="mb-2 text-xl font-bold text-[var(--wd-primary)]">Community</h3>
+            <p className="text-sm text-[var(--wd-text-muted)]">
               Building a supportive community of owners and renters.
             </p>
           </div>

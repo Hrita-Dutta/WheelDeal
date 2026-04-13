@@ -4,6 +4,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import { useSelector } from "react-redux";
 import FullPageLoading from "../components/common/FullPageLoading";
+import { showError, showSuccess } from "../utils/toast";
 
 const API_BASE = "http://localhost:8080/api";
 
@@ -46,9 +47,9 @@ const VehicleDetails = () => {
   const { id } = useParams();
 
   const tokenFromRedux = useSelector((state) => state.auth.token);
+  const userFromRedux = useSelector((state) => state.auth.user);
   const token = tokenFromRedux || localStorage.getItem("token");
-  const roleFromRedux = useSelector((state) => state.auth.role);
-  const role = roleFromRedux || localStorage.getItem("role");
+  const role = userFromRedux?.role || localStorage.getItem("role");
 
   const [vehicle, setVehicle] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -57,8 +58,6 @@ const VehicleDetails = () => {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [driverOption, setDriverOption] = useState("self_drive");
-  const [bookingError, setBookingError] = useState("");
-  const [bookingSuccess, setBookingSuccess] = useState("");
   const [bookingLoading, setBookingLoading] = useState(false);
 
   const [availabilityCheckLoading, setAvailabilityCheckLoading] =
@@ -252,50 +251,53 @@ const VehicleDetails = () => {
     return name ? toFirstCap(name) : "—";
   }, [vehicle]);
 
-  const handleBook = async () => {
-    setBookingError("");
-    setBookingSuccess("");
+  const bookingSteps = [
+    "Choose your travel dates and rental type.",
+    "Send a booking request to the vehicle owner.",
+    "Complete payment after the owner accepts your booking.",
+  ];
 
+  const handleBook = async () => {
     if (!token) {
-      setBookingError("Please log in to book a vehicle.");
+      showError("Please log in to book a vehicle.");
       nav("/login");
       return;
     }
 
     if (role && role !== "customer") {
-      setBookingError("Only customers can book vehicles.");
+      showError("Only customers can book vehicles.");
       return;
     }
 
     if (!vehicle) return;
 
     if (vehicle.availabilityStatus === "unavailable") {
-      setBookingError("This vehicle is currently unavailable.");
+      showError("This vehicle is currently unavailable.");
       return;
     }
 
     if (!startDate || !endDate) {
-      setBookingError("Please select a pickup and return date.");
+      showError("Please select a pickup and return date.");
       return;
     }
 
     if (daysInclusive <= 0) {
-      setBookingError("Return date must be on or after the pickup date.");
+      showError("Return date must be on or after the pickup date.");
       return;
     }
 
     if (dateAvailability === false) {
-      setBookingError("This vehicle is not available for the selected dates.");
+      showError("This vehicle is not available for the selected dates.");
       return;
     }
 
     const opt = String(vehicle.driverOption || "").toLowerCase();
     if (opt === "self_drive" && driverOption !== "self_drive") {
-      setBookingError("This vehicle is available only for self-drive.");
+      showError("This vehicle is available only for self-drive.");
       return;
     }
     if (opt === "with_driver" && driverOption !== "with_driver") {
-      setBookingError("This vehicle is available only with a driver.");
+      showError("This vehicle is available only with a driver.");
       return;
     }
 
@@ -315,9 +317,9 @@ const VehicleDetails = () => {
         },
       );
 
-      setBookingSuccess("Booking placed! Waiting for owner approval.");
+      showSuccess("Booking placed! Waiting for owner approval.");
     } catch (err) {
-      setBookingError(err.response?.data?.message || err.message);
+      showError(err.response?.data?.message || err.message);
     } finally {
       setBookingLoading(false);
     }
@@ -459,6 +461,20 @@ const VehicleDetails = () => {
                       {vehicle.vehicleType?.toUpperCase()} •{" "}
                       {vehicle.color || "—"}
                     </p>
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <InfoPill label={`${vehicle.seats || "—"} seats`} />
+                      <InfoPill
+                        label={
+                          String(vehicle.driverOption || "").toLowerCase() ===
+                          "both"
+                            ? "Self drive or with driver"
+                            : toFirstCap(vehicle.driverOption)
+                        }
+                      />
+                      <InfoPill
+                        label={`${toFirstCap(vehicle.city)} pickup`}
+                      />
+                    </div>
                   </div>
 
                   <div className="hidden sm:flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
@@ -498,6 +514,17 @@ const VehicleDetails = () => {
                 </div>
               </div>
 
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h2 className="text-sm font-semibold text-[#1E3A5F]">
+                  Vehicle Description
+                </h2>
+                <div className="mt-4 text-sm leading-7 text-slate-600">
+                  {vehicle.description?.trim()
+                    ? vehicle.description
+                    : "No additional description has been provided for this vehicle yet."}
+                </div>
+              </div>
+
               {/* Owner */}
               <div className="rounded-2xl border border-slate-200 bg-white p-5">
                 <h2 className="text-sm font-semibold text-[#1E3A5F]">
@@ -518,12 +545,36 @@ const VehicleDetails = () => {
                       </div>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-                  >
-                    Contact Owner
-                  </button>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs leading-5 text-slate-600">
+                    Booking requests go directly to the owner. Payment becomes
+                    available after approval.
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <h2 className="text-sm font-semibold text-[#1E3A5F]">
+                    How booking works
+                  </h2>
+                  <span className="text-xs font-semibold text-slate-500">
+                    Standard customer flow
+                  </span>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {bookingSteps.map((step, index) => (
+                    <div
+                      key={step}
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-4"
+                    >
+                      <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#FF6D3A]">
+                        Step {index + 1}
+                      </div>
+                      <div className="mt-2 text-sm leading-6 text-slate-600">
+                        {step}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -563,6 +614,15 @@ const VehicleDetails = () => {
                           {review.comment || "No comment provided."}
                         </div>
 
+                        {review.ownerResponse ? (
+                          <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+                            <div className="font-semibold">Owner Response</div>
+                            <div className="mt-1 whitespace-pre-wrap">
+                              {review.ownerResponse}
+                            </div>
+                          </div>
+                        ) : null}
+
                         <div className="mt-2 text-xs text-slate-400">
                           {new Date(review.createdAt).toLocaleDateString()}
                         </div>
@@ -579,10 +639,37 @@ const VehicleDetails = () => {
             <div className="lg:col-span-4 lg:self-start">
               <div className="sticky top-24 z-10 rounded-2xl border border-slate-200 bg-white p-5">
                 <div className="flex items-end justify-between">
-                  <div className="text-sm font-semibold text-[#1E3A5F]">
-                    NPR {dailyRate.toLocaleString()}
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                      Daily rate
+                    </div>
+                    <div className="text-xl font-bold text-[#1E3A5F]">
+                      NPR {dailyRate.toLocaleString()}
+                    </div>
                   </div>
                   <div className="text-xs text-slate-500">/day</div>
+                </div>
+
+                <div className="mt-4 rounded-2xl bg-[linear-gradient(135deg,#1E3A5F_0%,#2f537d_100%)] p-4 text-white">
+                  <div className="text-sm font-semibold">Booking summary</div>
+                  <div className="mt-2 text-xs leading-5 text-slate-200">
+                    Submit your request first. Online or cash payment is chosen
+                    only after the owner accepts.
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3">
+                    <MiniMetric
+                      label="Rental type"
+                      value={
+                        driverOption === "with_driver"
+                          ? "With Driver"
+                          : "Self Drive"
+                      }
+                    />
+                    <MiniMetric
+                      label="Trip days"
+                      value={daysInclusive || 0}
+                    />
+                  </div>
                 </div>
 
                 <div className="mt-5 space-y-3">
@@ -715,19 +802,6 @@ const VehicleDetails = () => {
                   </div>
                 </div>
 
-                {(bookingError || bookingSuccess) && (
-                  <div
-                    className={[
-                      "mt-4 rounded-xl border px-3 py-2 text-sm",
-                      bookingError
-                        ? "border-rose-200 bg-rose-50 text-rose-700"
-                        : "border-emerald-200 bg-emerald-50 text-emerald-700",
-                    ].join(" ")}
-                  >
-                    {bookingError || bookingSuccess}
-                  </div>
-                )}
-
                 <button
                   type="button"
                   disabled={
@@ -744,6 +818,12 @@ const VehicleDetails = () => {
                     The owner marked this vehicle as unavailable.
                   </p>
                 )}
+
+                {!token && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Sign in as a customer to send a booking request.
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -758,6 +838,25 @@ function Field({ label, children }) {
     <div>
       <div className="mb-1 text-xs font-semibold text-slate-700">{label}</div>
       {children}
+    </div>
+  );
+}
+
+function InfoPill({ label }) {
+  return (
+    <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">
+      {label}
+    </span>
+  );
+}
+
+function MiniMetric({ label, value }) {
+  return (
+    <div className="rounded-xl bg-white/10 p-3">
+      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-300">
+        {label}
+      </div>
+      <div className="mt-1 text-sm font-semibold text-white">{value}</div>
     </div>
   );
 }

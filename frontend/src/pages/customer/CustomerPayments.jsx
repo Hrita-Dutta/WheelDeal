@@ -2,6 +2,11 @@ import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import { showSuccess, showError } from "../../utils/toast";
+import {
+  CustomerPanelShell,
+  CustomerSurface,
+} from "../../components/common/CustomerPanelShell";
 
 const API_BASE = "http://localhost:8080/api";
 const ITEMS_PER_PAGE = 10;
@@ -29,6 +34,7 @@ const CustomerPayments = () => {
   const [pageError, setPageError] = useState("");
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [openActionId, setOpenActionId] = useState(null);
 
   const fetchBookings = async () => {
     try {
@@ -50,9 +56,22 @@ const CustomerPayments = () => {
   };
 
   useEffect(() => {
-    if (!token) return;
+    if (!token) {
+      setLoading(false);
+      return;
+    }
+
     fetchBookings();
   }, [token]);
+
+  useEffect(() => {
+    const handleWindowClick = () => {
+      setOpenActionId(null);
+    };
+
+    window.addEventListener("click", handleWindowClick);
+    return () => window.removeEventListener("click", handleWindowClick);
+  }, []);
 
   const paymentBookings = useMemo(() => {
     return [...bookings].sort(
@@ -126,8 +145,9 @@ const CustomerPayments = () => {
       a.remove();
 
       window.URL.revokeObjectURL(url);
+      showSuccess("Invoice downloaded successfully");
     } catch (err) {
-      alert(err.response?.data?.message || err.message);
+      showError(err.response?.data?.message || err.message);
     } finally {
       setActionLoadingId(null);
     }
@@ -135,8 +155,8 @@ const CustomerPayments = () => {
 
   if (loading) {
     return (
-      <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div className="flex-1 min-h-screen bg-[var(--wd-bg)] p-5 md:p-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           Loading payments...
         </div>
       </div>
@@ -145,8 +165,8 @@ const CustomerPayments = () => {
 
   if (pageError) {
     return (
-      <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-rose-700">
+      <div className="flex-1 min-h-screen bg-[var(--wd-bg)] p-5 md:p-8">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
           {pageError}
         </div>
       </div>
@@ -154,34 +174,22 @@ const CustomerPayments = () => {
   }
 
   return (
-    <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-800">Payments</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          View your booking payments and download invoices
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
-        <StatCard label="Total Bookings" value={stats.total} />
-        <StatCard label="Paid" value={stats.paid} />
-        <StatCard label="Pending / Unpaid" value={stats.unpaid} />
-        <StatCard
-          label="Total Spent"
-          value={`NPR ${stats.totalSpent.toLocaleString()}`}
-        />
-      </div>
-
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
-        <div className="px-6 py-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-          <h2 className="text-xl font-bold text-slate-800">Payment History</h2>
-          <p className="text-sm text-slate-500">
-            Showing {startItem}-{endItem} of {paymentBookings.length}
-          </p>
-        </div>
-
+    <CustomerPanelShell
+      title="Payments"
+      description="Review booking payment status, completed charges, and downloadable invoices."
+      stats={[
+        { label: "Total Records", value: stats.total },
+        { label: "Paid", value: stats.paid },
+        { label: "Pending", value: stats.unpaid },
+        { label: "Total Spent", value: `NPR ${stats.totalSpent.toLocaleString()}` },
+      ]}
+    >
+      <CustomerSurface
+        title="Booking Payment Status"
+        description={`Showing ${startItem}-${endItem} of ${paymentBookings.length}`}
+      >
         {paymentBookings.length === 0 ? (
-          <div className="p-8 text-slate-500 text-center">
+          <div className="p-8 text-center text-slate-500">
             No payment records found yet.
           </div>
         ) : (
@@ -267,24 +275,52 @@ const CustomerPayments = () => {
                         </td>
 
                         <td className="px-6 py-4">
-                          <div className="flex flex-wrap gap-2">
+                          <div
+                            className="relative inline-flex"
+                            onClick={(event) => event.stopPropagation()}
+                          >
                             <button
-                              onClick={() => nav(`/bookings/${booking.id}`)}
-                              className="px-3 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                              type="button"
+                              onClick={() =>
+                                setOpenActionId((current) =>
+                                  current === booking.id ? null : booking.id,
+                                )
+                              }
+                              className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
                             >
-                              View
+                              Actions
+                              <span className="text-xs">▾</span>
                             </button>
 
-                            {isPaid && (
-                              <button
-                                onClick={() => downloadInvoicePdf(booking.id)}
-                                disabled={actionLoadingId === booking.id}
-                                className="px-3 py-2 rounded-lg bg-[#1E3A5F] text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-60"
-                              >
-                                {actionLoadingId === booking.id
-                                  ? "Downloading..."
-                                  : "Invoice"}
-                              </button>
+                            {openActionId === booking.id && (
+                              <div className="absolute right-0 top-full z-20 mt-2 min-w-40 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setOpenActionId(null);
+                                    nav(`/bookings/${booking.id}`);
+                                  }}
+                                  className="block w-full px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50"
+                                >
+                                  View
+                                </button>
+
+                                {isPaid && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setOpenActionId(null);
+                                      downloadInvoicePdf(booking.id);
+                                    }}
+                                    disabled={actionLoadingId === booking.id}
+                                    className="block w-full px-4 py-3 text-left text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                                  >
+                                    {actionLoadingId === booking.id
+                                      ? "Downloading..."
+                                      : "Invoice"}
+                                  </button>
+                                )}
+                              </div>
                             )}
                           </div>
                         </td>
@@ -346,17 +382,8 @@ const CustomerPayments = () => {
             </div>
           </>
         )}
-      </div>
-    </div>
-  );
-};
-
-const StatCard = ({ label, value }) => {
-  return (
-    <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="text-2xl font-bold text-slate-800 mt-2">{value}</p>
-    </div>
+      </CustomerSurface>
+    </CustomerPanelShell>
   );
 };
 

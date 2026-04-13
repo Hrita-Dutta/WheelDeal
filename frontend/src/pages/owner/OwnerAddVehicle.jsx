@@ -1,6 +1,14 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Camera, UploadCloud, X, ArrowLeft, AlertCircle } from "lucide-react";
+import {
+  Camera,
+  UploadCloud,
+  X,
+  ArrowLeft,
+  AlertCircle,
+  ChevronDown,
+  Check,
+} from "lucide-react";
 import axios from "axios";
 import { useSelector } from "react-redux";
 import { Formik } from "formik";
@@ -30,6 +38,7 @@ const validationSchema = yup.object({
       ["tour", "wedding", "luxury", "economy", "electric", "with_driver", ""],
       "Invalid category",
     ),
+  tagsText: yup.string().trim().max(120, "Tags are too long"),
 
   plateNumber: yup.string().trim().required("Plate number is required"),
   dailyRate: yup
@@ -74,6 +83,7 @@ const initialValues = {
   year: "",
   vehicleType: "car",
   category: "",
+  tagsText: "",
   plateNumber: "",
   color: "",
   seats: "",
@@ -90,6 +100,32 @@ const initialValues = {
   driverFeePerDay: "",
 };
 
+const TAG_OPTIONS = [
+  { value: "premium", label: "Premium" },
+  { value: "family_friendly", label: "Family Friendly" },
+  { value: "long_trip", label: "Long Trip" },
+  { value: "event_ready", label: "Event Ready" },
+  { value: "fuel_efficient", label: "Fuel Efficient" },
+  { value: "spacious", label: "Spacious" },
+  { value: "city_friendly", label: "City Friendly" },
+];
+
+const TAG_OPTIONS_BY_CATEGORY = {
+  tour: ["long_trip", "family_friendly", "spacious", "fuel_efficient"],
+  wedding: ["premium", "event_ready", "spacious"],
+  luxury: ["premium", "event_ready", "spacious"],
+  economy: ["fuel_efficient", "city_friendly"],
+  electric: ["fuel_efficient", "city_friendly", "premium"],
+  with_driver: ["event_ready", "premium", "family_friendly"],
+};
+
+const TAG_OPTIONS_BY_VEHICLE_TYPE = {
+  car: ["city_friendly", "fuel_efficient", "premium"],
+  suv: ["spacious", "long_trip", "premium", "family_friendly"],
+  van: ["spacious", "family_friendly", "long_trip"],
+  bike: ["city_friendly", "fuel_efficient"],
+};
+
 const MAX_IMAGES = 5;
 const MAX_MB = 5;
 
@@ -97,6 +133,25 @@ const toNumberOrZero = (v) => {
   if (v === "" || v === null || v === undefined) return 0;
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
+};
+
+const parseTagsText = (value) =>
+  [...new Set(
+    String(value || "")
+      .split(",")
+      .map((tag) => tag.trim().toLowerCase())
+      .filter(Boolean),
+  )].slice(0, 7);
+
+const getRelevantTagOptions = (category, vehicleType) => {
+  const allowedValues = [
+    ...(TAG_OPTIONS_BY_CATEGORY[category] || []),
+    ...(TAG_OPTIONS_BY_VEHICLE_TYPE[vehicleType] || []),
+  ];
+
+  const allowedSet = new Set(allowedValues);
+
+  return TAG_OPTIONS.filter((tag) => allowedSet.has(tag.value));
 };
 
 const AddVehicle = () => {
@@ -146,6 +201,7 @@ const AddVehicle = () => {
           year: v.year || "",
           vehicleType: v.vehicleType || "car",
           category: v.category || "",
+          tagsText: Array.isArray(v.tags) ? v.tags.join(", ") : "",
           plateNumber: v.plateNumber || "",
           color: v.color || "",
           seats: v.seats ?? "",
@@ -262,6 +318,7 @@ const AddVehicle = () => {
   const computePayload = (values) => ({
     ...values,
     category: values.category || null,
+    tags: parseTagsText(values.tagsText),
     seats: values.seats === "" ? null : Number(values.seats),
     mileageKm: values.mileageKm === "" ? null : Number(values.mileageKm),
     dailyRate: toNumberOrZero(values.dailyRate),
@@ -382,12 +439,31 @@ const AddVehicle = () => {
             handleSubmit,
             isSubmitting,
             submitCount,
+            setFieldValue,
           }) => {
             const errorList = Object.values(errors);
             const showSummary =
               submitError ||
               mainImageError ||
               (submitCount > 0 && errorList.length > 0);
+            const relevantTagOptions = getRelevantTagOptions(
+              values.category,
+              values.vehicleType,
+            );
+
+            const syncRelevantTags = (nextCategory, nextVehicleType) => {
+              const allowedTags = new Set(
+                getRelevantTagOptions(nextCategory, nextVehicleType).map(
+                  (tag) => tag.value,
+                ),
+              );
+
+              const nextTags = parseTagsText(values.tagsText).filter((tag) =>
+                allowedTags.has(tag),
+              );
+
+              setFieldValue("tagsText", nextTags.join(", "));
+            };
 
             return (
               <>
@@ -527,20 +603,21 @@ const AddVehicle = () => {
                             : ""
                         }
                       >
-                        <select
+                        <SelectField
                           name="vehicleType"
                           value={values.vehicleType}
-                          onChange={handleChange}
+                          onChange={(e) => {
+                            handleChange(e);
+                            syncRelevantTags(values.category, e.target.value);
+                          }}
                           onBlur={handleBlur}
-                          className={inputClass(
-                            touched.vehicleType && errors.vehicleType,
-                          )}
+                          hasError={touched.vehicleType && errors.vehicleType}
                         >
                           <option value="car">Car</option>
                           <option value="suv">SUV</option>
                           <option value="van">Van</option>
                           <option value="bike">Bike</option>
-                        </select>
+                        </SelectField>
                       </Field>
 
                       <Field
@@ -551,14 +628,15 @@ const AddVehicle = () => {
                             : ""
                         }
                       >
-                        <select
+                        <SelectField
                           name="category"
                           value={values.category}
-                          onChange={handleChange}
+                          onChange={(e) => {
+                            handleChange(e);
+                            syncRelevantTags(e.target.value, values.vehicleType);
+                          }}
                           onBlur={handleBlur}
-                          className={inputClass(
-                            touched.category && errors.category,
-                          )}
+                          hasError={touched.category && errors.category}
                         >
                           <option value="">-- Select Category --</option>
                           <option value="tour">Tour Vehicle</option>
@@ -567,7 +645,61 @@ const AddVehicle = () => {
                           <option value="economy">Economy Vehicle</option>
                           <option value="electric">Electric Vehicle</option>
                           <option value="with_driver">With Driver</option>
-                        </select>
+                        </SelectField>
+                      </Field>
+
+                      <Field
+                        label="Secondary Tags"
+                        hint="Optional. Shown based on category and vehicle type"
+                        error={
+                          touched.tagsText && errors.tagsText
+                            ? errors.tagsText
+                            : ""
+                        }
+                      >
+                        {relevantTagOptions.length > 0 ? (
+                          <div className="grid grid-cols-2 gap-3">
+                            {relevantTagOptions.map((tag) => {
+                            const selected = parseTagsText(values.tagsText).includes(
+                              tag.value,
+                            );
+
+                            return (
+                              <button
+                                key={tag.value}
+                                type="button"
+                                onClick={() => {
+                                  const currentTags = parseTagsText(values.tagsText);
+                                  const nextTags = selected
+                                    ? currentTags.filter((item) => item !== tag.value)
+                                    : [...currentTags, tag.value].slice(0, 7);
+                                  setFieldValue("tagsText", nextTags.join(", "));
+                                }}
+                                className={`flex items-center justify-between rounded-xl border px-4 py-3 text-sm font-semibold transition ${
+                                  selected
+                                    ? "border-[var(--wd-primary)] bg-[var(--wd-primary-soft)] text-[var(--wd-primary)]"
+                                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                                }`}
+                              >
+                                <span>{tag.label}</span>
+                                <span
+                                  className={`grid h-5 w-5 place-items-center rounded-full border ${
+                                    selected
+                                      ? "border-[var(--wd-primary)] bg-[var(--wd-primary)] text-white"
+                                      : "border-slate-300 bg-white text-transparent"
+                                  }`}
+                                >
+                                  <Check size={12} />
+                                </span>
+                              </button>
+                            );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500">
+                            Select a category or vehicle type to see relevant tags.
+                          </div>
+                        )}
                       </Field>
 
                       <Field
@@ -671,31 +803,31 @@ const AddVehicle = () => {
                   <Section title="Specifications">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <Field label="Fuel Type">
-                        <select
+                        <SelectField
                           name="fuelType"
                           value={values.fuelType}
                           onChange={handleChange}
                           onBlur={handleBlur}
-                          className={inputClass(false)}
+                          hasError={false}
                         >
                           <option value="petrol">Petrol</option>
                           <option value="diesel">Diesel</option>
                           <option value="electric">Electric</option>
                           <option value="hybrid">Hybrid</option>
-                        </select>
+                        </SelectField>
                       </Field>
 
                       <Field label="Transmission">
-                        <select
+                        <SelectField
                           name="transmission"
                           value={values.transmission}
                           onChange={handleChange}
                           onBlur={handleBlur}
-                          className={inputClass(false)}
+                          hasError={false}
                         >
                           <option value="manual">Manual</option>
                           <option value="automatic">Automatic</option>
-                        </select>
+                        </SelectField>
                       </Field>
 
                       <Field
@@ -722,17 +854,17 @@ const AddVehicle = () => {
                       </Field>
 
                       <Field label="Driver Option">
-                        <select
+                        <SelectField
                           name="driverOption"
                           value={values.driverOption}
                           onChange={handleChange}
                           onBlur={handleBlur}
-                          className={inputClass(false)}
+                          hasError={false}
                         >
                           <option value="self_drive">Self Drive</option>
                           <option value="with_driver">With Driver</option>
                           <option value="both">Both</option>
-                        </select>
+                        </SelectField>
                       </Field>
                     </div>
                   </Section>
@@ -843,16 +975,16 @@ const AddVehicle = () => {
                       </Field>
 
                       <Field label="Availability">
-                        <select
+                        <SelectField
                           name="availabilityStatus"
                           value={values.availabilityStatus}
                           onChange={handleChange}
                           onBlur={handleBlur}
-                          className={inputClass(false)}
+                          hasError={false}
                         >
                           <option value="available">Available</option>
                           <option value="unavailable">Unavailable</option>
-                        </select>
+                        </SelectField>
                       </Field>
                     </div>
 
@@ -920,21 +1052,49 @@ const Section = ({ title, rightHint, children }) => (
   </div>
 );
 
-const Field = ({ label, children, error, className = "" }) => (
+const Field = ({ label, children, error, hint = "", className = "" }) => (
   <div className={className}>
-    <label className="block text-sm font-semibold text-slate-700 mb-2">
-      {label}
-    </label>
+    <div className="mb-2 flex items-center justify-between gap-3">
+      <label className="block text-sm font-semibold text-slate-700">
+        {label}
+      </label>
+      {hint && <span className="text-[11px] text-slate-500">{hint}</span>}
+    </div>
     {children}
     {error && <p className="mt-1 text-xs text-rose-600">{error}</p>}
   </div>
 );
 
+const SelectField = ({
+  name,
+  value,
+  onChange,
+  onBlur,
+  hasError,
+  children,
+}) => (
+  <div className="relative">
+    <select
+      name={name}
+      value={value}
+      onChange={onChange}
+      onBlur={onBlur}
+      className={`${inputClass(hasError)} appearance-none pr-11`}
+    >
+      {children}
+    </select>
+    <ChevronDown
+      size={18}
+      className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-slate-400"
+    />
+  </div>
+);
+
 const inputClass = (hasError) =>
-  `w-full px-4 py-3 border rounded-xl outline-none transition bg-white ${
+  `w-full px-4 py-3 border rounded-xl outline-none transition bg-white shadow-sm ${
     hasError
       ? "border-rose-300 focus:ring-2 focus:ring-rose-200"
-      : "border-slate-200 focus:ring-2 focus:ring-orange-200 focus:border-orange-400"
+      : "border-slate-200 hover:border-slate-300 focus:ring-2 focus:ring-orange-200 focus:border-orange-400"
   }`;
 
 export default AddVehicle;

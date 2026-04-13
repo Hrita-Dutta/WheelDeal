@@ -1,12 +1,9 @@
 require("dotenv").config();
 const bcrypt = require("bcrypt");
 const db = require("../models");
-
-const {
-  generateAccessToken,
-  // generateRefreshToken,
-  // verifyRefreshToken,
-} = require("../services/token.service");
+const jwt = require("jsonwebtoken");
+const { sendResetEmail } = require("../services/mail.service");
+const { generateAccessToken } = require("../services/token.service");
 
 // Register Logic
 exports.register = async (req, res) => {
@@ -89,17 +86,7 @@ exports.login = async (req, res, next) => {
     };
 
     const accessToken = generateAccessToken(payload);
-    // const refreshToken = generateRefreshToken(payload);
 
-    // // Send refresh token as HTTP-only cookie
-    // res.cookie("refreshToken", refreshToken, {
-    //   httpOnly: true,
-    //   secure: process.env.NODE_ENV === "production",
-    //   sameSite: "strict",
-    //   maxAge: 7 * 24 * 60 * 60 * 1000,
-    // });
-
-    // Send access token + user info
     return res.status(200).json({
       message: "Login successful",
       token: accessToken,
@@ -107,6 +94,7 @@ exports.login = async (req, res, next) => {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
+      image: user.image,
       role: user.role,
       status: user.status,
     });
@@ -116,17 +104,87 @@ exports.login = async (req, res, next) => {
   }
 };
 
-// // refresh token logic
-// exports.refreshToken = (req, res) => {
-//   const token = req.cookies.refreshToken;
+// Forgot Password
+exports.forgotPassword = async (req, res) => {
+  try {
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
 
-//   if (!token) return res.status(401).json({ message: "Refresh token missing" });
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
 
-//   try {
-//     const decodedToken = verifyRefreshToken(token); // call service
-//     const newAccessToken = generateAccessToken(decodedToken);
-//     res.status(200).json({ token: newAccessToken });
-//   } catch (err) {
-//     res.status(403).json({ message: err.message });
-//   }
-// };
+    const user = await db.User.findOne({ where: { email } });
+
+    if (!user) {
+      return res.status(200).json({
+        message: "If an account exists for that email, a reset link has been sent",
+      });
+    }
+
+    if (!process.env.ACCESS_TOKEN_SECRET) {
+      return res.status(500).json({
+        message: "Password reset is not configured properly",
+      });
+    }
+
+    const resetToken = jwt.sign(
+      { userId: user.id, email: user.email },
+      process.env.ACCESS_TOKEN_SECRET,
+      { expiresIn: "15m" },
+    );
+
+    const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
+    const resetLink = `${frontendUrl}/reset-password/${resetToken}`;
+
+    await sendResetEmail(user.email, resetLink);
+
+    return res.status(200).json({
+      message: "If an account exists for that email, a reset link has been sent",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message || "Failed to send reset email",
+    });
+  }
+};
+
+// Reset Password
+exports.resetPassword = async (req, res) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body;
+
+    if (!password) {
+      return res.status(400).json({ message: "Password is required" });
+    }
+
+    let decodedToken;
+
+    try {
+      decodedToken = jwt.verify(token, process.env.ACCESS_TOKEN_SECRET);
+    } catch (err) {
+      return res.status(400).json({ message: "Invalid or expired token" });
+    }
+
+    const user = await db.User.findByPk(decodedToken.userId);
+
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    user.password = hashedPassword;
+    await user.save();
+
+    return res.status(200).json({
+      message: "Password reset successful",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      message: error.message || "Failed to reset password",
+    });
+  }
+};

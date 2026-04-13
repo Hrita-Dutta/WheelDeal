@@ -1,5 +1,17 @@
 const db = require("../models");
 const bcrypt = require("bcrypt");
+const createNotification = require("../utils/createNotification");
+
+const sanitizeVehicleTags = (tags) => {
+  if (!Array.isArray(tags)) return [];
+
+  return [...new Set(
+    tags
+      .map((tag) => String(tag || "").trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 7),
+  )];
+};
 
 // ADD Vehicle
 exports.addVehicle = async (req, res, next) => {
@@ -7,15 +19,35 @@ exports.addVehicle = async (req, res, next) => {
     const imageUrls = Array.isArray(req.body.imageUrls)
       ? req.body.imageUrls.slice(0, 5)
       : [];
+    const tags = sanitizeVehicleTags(req.body.tags);
 
     const vehicle = await db.Vehicle.create({
       ...req.body,
       category: req.body.category || null,
+      tags,
 
       imageUrls,
       imageUrl: req.body.imageUrl || imageUrls[0] || null,
       ownerId: req.userId,
     });
+
+    const admins = await db.User.findAll({
+      where: { role: "admin" },
+      attributes: ["id"],
+    });
+
+    await Promise.all(
+      admins.map((admin) =>
+        createNotification({
+          userId: admin.id,
+          title: "New Vehicle Awaiting Approval",
+          message: `A new vehicle listing for ${
+            vehicle.title || `${vehicle.brand} ${vehicle.model}`.trim() || "a vehicle"
+          } has been submitted and is waiting for review.`,
+          type: "admin_vehicle_approval",
+        }),
+      ),
+    );
 
     return res
       .status(201)
@@ -94,6 +126,7 @@ exports.updateVehicle = async (req, res, next) => {
       availabilityStatus,
       imageUrl,
       imageUrls,
+      tags,
     } = req.body;
 
     const sanitizedImageUrls = Array.isArray(imageUrls)
@@ -136,6 +169,7 @@ exports.updateVehicle = async (req, res, next) => {
       description,
       availabilityStatus,
       imageUrl: finalMainImage,
+      tags: sanitizeVehicleTags(tags),
     };
 
     if (sanitizedImageUrls) updateData.imageUrls = sanitizedImageUrls;
@@ -227,6 +261,26 @@ exports.updateBookingStatus = async (req, res, next) => {
     }
 
     await booking.update({ status });
+
+    if (status === "accepted") {
+      await createNotification({
+        userId: booking.userId,
+        title: "Booking Accepted",
+        message: `Your booking #${booking.id} has been accepted by the owner.`,
+        type: "booking_accepted",
+        link: `/bookings/${booking.id}`,
+      });
+    }
+
+    if (status === "rejected") {
+      await createNotification({
+        userId: booking.userId,
+        title: "Booking Rejected",
+        message: `Your booking #${booking.id} was rejected by the owner.`,
+        type: "booking_rejected",
+        link: `/bookings/${booking.id}`,
+      });
+    }
 
     return res.status(200).json({ message: "Booking updated", booking });
   } catch (err) {
@@ -367,6 +421,7 @@ exports.getOwnerProfile = async (req, res, next) => {
         "lastName",
         "email",
         "phone",
+        "image",
         "role",
         "licenseNumber",
         "address",
@@ -400,7 +455,7 @@ exports.updateOwnerProfile = async (req, res, next) => {
       return res.status(404).json({ message: "Owner not found" });
     }
 
-    const { firstName, lastName, email, phone, licenseNumber, address } =
+    const { firstName, lastName, email, phone, licenseNumber, address, image } =
       req.body;
 
     // Check email uniqueness if changed
@@ -434,6 +489,7 @@ exports.updateOwnerProfile = async (req, res, next) => {
       phone: phone ?? owner.phone,
       licenseNumber: licenseNumber ?? owner.licenseNumber,
       address: address ?? owner.address,
+      image: image ?? owner.image,
     });
 
     return res.status(200).json({
@@ -444,6 +500,7 @@ exports.updateOwnerProfile = async (req, res, next) => {
         lastName: owner.lastName,
         email: owner.email,
         phone: owner.phone,
+        image: owner.image,
         role: owner.role,
         licenseNumber: owner.licenseNumber,
         address: owner.address,
@@ -539,6 +596,12 @@ exports.getOwnerReviews = async (req, res, next) => {
           model: db.Booking,
           as: "booking",
           attributes: ["id", "startDate", "endDate", "status"],
+        },
+        {
+          model: db.User,
+          as: "moderator",
+          attributes: ["id", "firstName", "lastName", "email"],
+          required: false,
         },
       ],
       order: [["createdAt", "DESC"]],

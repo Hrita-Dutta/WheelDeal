@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import axios from "axios";
+import { AdminMetricCard, AdminPanelShell, AdminSurface } from "../../components/common/AdminPanelShell";
 
 const UserDetails = () => {
   const { id } = useParams();
@@ -133,8 +134,8 @@ const UserDetails = () => {
 
   if (loading) {
     return (
-      <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div className="flex-1 min-h-screen bg-[var(--wd-bg)] p-5 md:p-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           Loading user details...
         </div>
       </div>
@@ -143,8 +144,8 @@ const UserDetails = () => {
 
   if (error && !user) {
     return (
-      <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-rose-700">
+      <div className="flex-1 min-h-screen bg-[var(--wd-bg)] p-5 md:p-8">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-700">
           {error}
         </div>
       </div>
@@ -153,8 +154,8 @@ const UserDetails = () => {
 
   if (!user) {
     return (
-      <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div className="flex-1 min-h-screen bg-[var(--wd-bg)] p-5 md:p-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           User not found.
         </div>
       </div>
@@ -162,33 +163,45 @@ const UserDetails = () => {
   }
 
   return (
-    <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-      <div className="flex items-center justify-between gap-4 mb-8">
-        <div>
-          <button
-            type="button"
-            onClick={() => nav(-1)}
-            className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 mb-4"
-          >
-            <ArrowLeft size={18} />
-            <span className="text-sm font-semibold">Back</span>
-          </button>
-
-          <h1 className="text-3xl font-bold text-slate-800">User Details</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Full user information and account status management
-          </p>
-        </div>
-      </div>
+    <AdminPanelShell
+      title="User Details"
+      description="Review full user information and adjust account status when needed."
+      eyebrow="Admin Accounts"
+      stats={[
+        { label: "User ID", value: user.id },
+        { label: "Role", value: user.role },
+        { label: "Status", value: user.status },
+        { label: "Joined On", value: joinedDate },
+      ]}
+      actions={
+        <button
+          type="button"
+          onClick={() => nav(-1)}
+          className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-[#1E3A5F] transition hover:bg-slate-100"
+        >
+          <ArrowLeft size={18} />
+          Back
+        </button>
+      }
+    >
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 mb-6 text-rose-700">
+        <div className="mb-6 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
           {error}
         </div>
       )}
 
-      {/* Top profile card */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 mb-6">
+      <div className="grid gap-4 md:grid-cols-4">
+        <AdminMetricCard label="Email" value={user.email || "-"} />
+        <AdminMetricCard label="Phone" value={user.phone || "-"} />
+        <AdminMetricCard label="Last Updated" value={updatedDate} />
+        <AdminMetricCard
+          label={user.role === "owner" ? "License Number" : "Account Type"}
+          value={user.role === "owner" ? user.licenseNumber || "-" : user.role}
+        />
+      </div>
+
+      <AdminSurface className="p-8">
         <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-8">
           <div className="flex items-start gap-6">
             <div
@@ -248,12 +261,10 @@ const UserDetails = () => {
             </button>
           </div>
         </div>
-      </div>
+      </AdminSurface>
 
-      {/* Details grid */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-        {/* Basic Information */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <AdminSurface className="p-6">
           <h3 className="text-xl font-bold text-slate-800 mb-6">
             Basic Information
           </h3>
@@ -266,10 +277,9 @@ const UserDetails = () => {
             <Field label="Role" value={user.role} capitalize />
             <Field label="Status" value={user.status} capitalize />
           </div>
-        </div>
+        </AdminSurface>
 
-        {/* Account Information */}
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+        <AdminSurface className="p-6">
           <h3 className="text-xl font-bold text-slate-800 mb-6">
             {user.role === "owner"
               ? "Owner Information"
@@ -291,9 +301,9 @@ const UserDetails = () => {
               </>
             )}
           </div>
-        </div>
+        </AdminSurface>
       </div>
-    </div>
+    </AdminPanelShell>
   );
 };
 

@@ -39,7 +39,7 @@ const CategoryCard = () => {
         title: "Economy Vehicles",
         desc: "Affordable vehicles for daily use",
         category: "economy",
-        image: luxury,
+        image: economy,
       },
       {
         id: 5,
@@ -78,13 +78,14 @@ const CategoryCard = () => {
         {/* Heading */}
         <div className="pb-8 flex flex-col gap-2">
           <span className="text-[#FF6D3A] uppercase font-semibold">
-            Explore
+            Rental Categories
           </span>
           <h2 className="text-[#1E3A5F] text-4xl font-bold">
-            Browse by Category
+            Browse by Rental Purpose
           </h2>
           <p className="text-[#64748B]">
-            Find the perfect vehicle for every occasion
+            Explore vehicle categories based on trip type, occasion, and use
+            case.
           </p>
         </div>
 

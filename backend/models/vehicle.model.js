@@ -19,6 +19,11 @@ module.exports = (sequelize, DataTypes) => {
       ),
       allowNull: true,
     },
+    tags: {
+      type: DataTypes.JSONB,
+      allowNull: false,
+      defaultValue: [],
+    },
     plateNumber: { type: DataTypes.STRING, allowNull: false, unique: true },
     color: { type: DataTypes.STRING, allowNull: true },
     seats: { type: DataTypes.INTEGER, allowNull: true },

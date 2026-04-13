@@ -34,7 +34,7 @@ const categoryConfig = {
   },
 };
 
-const VehicleCard = ({ vehicle }) => {
+const VehicleCard = ({ vehicle, onFavoriteChange }) => {
   const nav = useNavigate();
 
   const tokenFromRedux = useSelector((state) => state.auth.token);
@@ -108,6 +108,16 @@ const VehicleCard = ({ vehicle }) => {
     vehicle?.title || `${vehicle?.brand || ""} ${vehicle?.model || ""}`.trim();
 
   const status = vehicle?.availabilityStatus || "available";
+  const isNewListing = useMemo(() => {
+    const createdAt = vehicle?.createdAt;
+    if (!createdAt) return false;
+
+    const createdTime = new Date(createdAt).getTime();
+    if (Number.isNaN(createdTime)) return false;
+
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    return Date.now() - createdTime <= sevenDaysMs;
+  }, [vehicle?.createdAt]);
 
   const category = vehicle?.category
     ? categoryConfig[vehicle.category] || {
@@ -133,6 +143,21 @@ const VehicleCard = ({ vehicle }) => {
     vehicle?.fuelType ? String(vehicle.fuelType).toUpperCase() : null,
     vehicle?.transmission ? String(vehicle.transmission).toUpperCase() : null,
   ].filter(Boolean);
+
+  const locationLabel = [vehicle?.city, vehicle?.pickupAddress]
+    .filter(Boolean)
+    .join(", ");
+
+  const secondaryTags = Array.isArray(vehicle?.tags)
+    ? vehicle.tags
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((tag) =>
+          String(tag)
+            .replace(/_/g, " ")
+            .replace(/\b\w/g, (char) => char.toUpperCase()),
+        )
+    : [];
 
   const handleToggleFavorite = async (e) => {
     e.preventDefault();
@@ -165,6 +190,13 @@ const VehicleCard = ({ vehicle }) => {
         },
       );
 
+      if (typeof onFavoriteChange === "function") {
+        onFavoriteChange({
+          vehicleId: vehicle.id,
+          isFavorite: Boolean(res.data?.isFavorite),
+        });
+      }
+
       showSuccess(res.data?.message || "Favorites updated");
     } catch (err) {
       setIsFavorite((prev) => !prev);
@@ -175,125 +207,152 @@ const VehicleCard = ({ vehicle }) => {
   };
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden hover:shadow-lg transition flex flex-col h-full">
-      {/* Image */}
-      <div className="relative h-44 w-full bg-slate-100 border-b border-slate-200 overflow-hidden">
-        {/* Category Badge */}
-        {category && (
-          <div
-            className={`absolute top-3 left-3 z-10 px-3 py-1 text-[11px] font-semibold rounded-full text-white shadow-sm backdrop-blur-sm ${category.color}`}
-          >
-            {category.label}
-          </div>
-        )}
-
-        {/* Availability Badge */}
-        <div
-          className={`absolute top-3 right-3 z-10 px-3 py-1 text-[11px] font-semibold rounded-full shadow-sm backdrop-blur-sm ${
-            status === "available"
-              ? "bg-emerald-500/85 text-white"
-              : "bg-slate-700/85 text-white"
-          }`}
-        >
-          {status === "available" ? "Available" : "Unavailable"}
-        </div>
-
-        {/* Favorite Button bottom-left */}
-        {role === "customer" && (
-          <button
-            type="button"
-            onClick={handleToggleFavorite}
-            disabled={favoriteLoading || !favoriteInitialized}
-            className="absolute bottom-3 left-3 z-10 h-9 w-9 rounded-full bg-white/85 backdrop-blur-sm shadow-md flex items-center justify-center hover:bg-white transition disabled:opacity-60"
-            title={isFavorite ? "Remove from favorites" : "Add to favorites"}
-          >
-            {isFavorite ? (
-              <FaHeart className="text-rose-500 text-sm" />
-            ) : (
-              <FaRegHeart className="text-slate-700 text-sm" />
-            )}
-          </button>
-        )}
-
+    <div className="wd-card group flex h-full flex-col overflow-hidden transition duration-200 hover:-translate-y-1 hover:shadow-lg">
+      <div className="relative h-44 w-full overflow-hidden bg-[var(--wd-surface-muted)]">
         {image ? (
           <img
             src={image}
             alt={title}
-            className="h-full w-full object-cover hover:scale-105 transition duration-300"
+            className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
           />
         ) : (
           <div className="h-full w-full grid place-items-center text-xs text-slate-400">
             No image
           </div>
         )}
+
+        <div className="absolute inset-0 bg-gradient-to-t from-slate-950/35 via-transparent to-transparent" />
+
+        <div className="absolute inset-x-0 top-0 flex items-start justify-between p-3">
+          <div className="flex flex-wrap gap-2">
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold shadow-sm ${
+                status === "available"
+                  ? "bg-white/95 text-emerald-700"
+                  : "bg-slate-900/82 text-white"
+              }`}
+            >
+              {status === "available" ? "Available" : "Unavailable"}
+            </span>
+
+            {isNewListing && (
+              <span className="rounded-full bg-[var(--wd-accent)] px-2.5 py-1 text-[11px] font-semibold text-white shadow-sm">
+                New
+              </span>
+            )}
+          </div>
+
+          {role === "customer" && (
+            <button
+              type="button"
+              onClick={handleToggleFavorite}
+              disabled={favoriteLoading || !favoriteInitialized}
+              className="flex h-9 w-9 items-center justify-center rounded-full bg-white/92 text-[var(--wd-primary)] shadow-sm transition hover:bg-white disabled:opacity-60"
+              title={isFavorite ? "Remove from favorites" : "Add to favorites"}
+            >
+              {isFavorite ? (
+                <FaHeart className="text-sm text-rose-500" />
+              ) : (
+                <FaRegHeart className="text-sm" />
+              )}
+            </button>
+          )}
+        </div>
+
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-3">
+          <div className="min-w-0 text-white">
+            <h3 className="line-clamp-1 text-lg font-semibold tracking-tight">
+              {title}
+            </h3>
+            <p className="mt-0.5 line-clamp-1 text-xs text-white/80">
+              {[
+                vehicle?.year ? `${vehicle.year} Model` : null,
+                vehicle?.vehicleType
+                  ? String(vehicle.vehicleType).replace(/_/g, " ").toUpperCase()
+                  : null,
+              ]
+                .filter(Boolean)
+                .join(" • ")}
+            </p>
+          </div>
+
+          <div className="shrink-0 rounded-2xl bg-white/95 px-3 py-2 text-right shadow-sm">
+            <p className="text-base font-semibold tracking-tight text-[var(--wd-primary)]">
+              NPR {Number(vehicle?.dailyRate || 0).toLocaleString()}
+            </p>
+            <p className="text-[11px] text-[var(--wd-text-muted)]">per day</p>
+          </div>
+        </div>
       </div>
 
-      {/* Content */}
-      <div className="p-4 flex flex-col flex-1">
-        <div>
-          <h3 className="text-base font-semibold text-[#1E3A5F] line-clamp-1">
-            {title}
-          </h3>
-
-          <p className="mt-1 text-xs text-slate-500">
-            {vehicle?.year ? `${vehicle.year} Model • ` : ""}
-            {vehicle?.vehicleType ? vehicle.vehicleType.toUpperCase() : ""}
-          </p>
-
-          {/* Driver Option */}
-          {driverLabel && (
-            <div className="mt-2">
-              <span className="inline-block rounded-full bg-[#1E3A5F]/10 px-3 py-1 text-[11px] font-semibold text-[#1E3A5F]">
-                {driverLabel}
-              </span>
-            </div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          {category && (
+            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--wd-primary-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--wd-primary)]">
+              <span className={`h-2 w-2 rounded-full ${category.color}`} />
+              {category.label}
+            </span>
           )}
+          {driverLabel && (
+            <span className="rounded-full bg-[var(--wd-accent-soft)] px-2.5 py-1 text-[11px] font-medium text-[var(--wd-accent-strong)]">
+              {driverLabel}
+            </span>
+          )}
+        </div>
 
-          {/* Reviews */}
-          <div className="mt-2 flex items-center gap-2 text-sm">
+        {locationLabel && (
+          <p className="mt-3 line-clamp-1 text-sm text-[var(--wd-text-muted)]">
+            {locationLabel}
+          </p>
+        )}
+
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {badges.map((badge) => (
+            <div
+              key={badge}
+              className="rounded-2xl border border-[var(--wd-border)] bg-[var(--wd-surface-muted)] px-2 py-2 text-center text-[11px] font-medium text-[var(--wd-text-muted)]"
+            >
+              {badge}
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between gap-3 text-sm">
+          <div className="min-h-5 flex-1">
             {reviewCount > 0 ? (
-              <>
-                <span className="text-amber-500">
-                  {"★".repeat(Math.max(1, Math.round(rating)))}
-                </span>
-                <span className="font-semibold text-[#1E3A5F]">
+              <div className="flex items-center gap-2">
+                <span className="text-amber-500">★</span>
+                <span className="font-semibold text-[var(--wd-primary)]">
                   {rating.toFixed(1)}
                 </span>
-                <span className="text-xs text-slate-500">
-                  ({reviewCount} review{reviewCount > 1 ? "s" : ""})
+                <span className="text-xs text-[var(--wd-text-muted)]">
+                  {reviewCount} review{reviewCount > 1 ? "s" : ""}
                 </span>
-              </>
+              </div>
             ) : (
               <span className="text-xs text-slate-400">No reviews yet</span>
             )}
           </div>
 
-          {/* Spec badges */}
-          {badges.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {badges.map((b) => (
+          {secondaryTags.length > 0 && (
+            <div className="flex flex-wrap justify-end gap-1.5">
+              {secondaryTags.map((tag) => (
                 <span
-                  key={b}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-medium text-slate-700"
+                  key={tag}
+                  className="rounded-full border border-[var(--wd-border)] bg-white px-2 py-0.5 text-[10px] font-medium text-[var(--wd-primary)]"
                 >
-                  {b}
+                  {tag}
                 </span>
               ))}
             </div>
           )}
         </div>
 
-        {/* Bottom section */}
         <div className="mt-auto pt-4">
-          <div className="text-lg font-semibold text-[#1E3A5F]">
-            NPR {Number(vehicle?.dailyRate || 0).toLocaleString()}
-            <span className="text-xs font-medium text-slate-500"> /day</span>
-          </div>
-
           <button
             type="button"
             onClick={() => nav(`/vehicles/${vehicle.id}`)}
-            className="mt-3 w-full rounded-xl bg-[#1E3A5F] px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800 transition"
+            className="wd-btn-secondary w-full px-4 py-2.5 text-sm"
           >
             View Details
           </button>

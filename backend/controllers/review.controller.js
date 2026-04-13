@@ -62,6 +62,7 @@ exports.createReview = async (req, res, next) => {
     const review = await db.Review.create({
       rating: numericRating,
       comment: comment || "",
+      moderationStatus: "visible",
       userId: req.userId,
       vehicleId: booking.vehicleId,
       bookingId: booking.id,
@@ -82,7 +83,7 @@ exports.getVehicleReviews = async (req, res, next) => {
     const { vehicleId } = req.params;
 
     const reviews = await db.Review.findAll({
-      where: { vehicleId },
+      where: { vehicleId, moderationStatus: "visible" },
       include: [
         {
           model: db.User,
@@ -122,6 +123,7 @@ exports.getHomepageTestimonials = async (req, res, next) => {
   try {
     const reviews = await db.Review.findAll({
       where: {
+        moderationStatus: "visible",
         comment: {
           [Op.ne]: null,
         },
@@ -147,6 +149,179 @@ exports.getHomepageTestimonials = async (req, res, next) => {
     );
 
     return res.status(200).json({ testimonials });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.respondToReview = async (req, res, next) => {
+  try {
+    if (req.role !== "owner") {
+      return res
+        .status(403)
+        .json({ message: "Only owners can respond to reviews" });
+    }
+
+    const reviewId = Number(req.params.id);
+    const ownerResponse = String(req.body.ownerResponse || "").trim();
+
+    if (!reviewId) {
+      return res.status(400).json({ message: "Invalid review id" });
+    }
+
+    if (!ownerResponse) {
+      return res.status(400).json({ message: "ownerResponse is required" });
+    }
+
+    if (ownerResponse.length > 1000) {
+      return res.status(400).json({
+        message: "Owner response must be 1000 characters or less",
+      });
+    }
+
+    const review = await db.Review.findOne({
+      where: { id: reviewId },
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          where: { ownerId: req.userId },
+          attributes: ["id", "title", "ownerId"],
+        },
+      ],
+    });
+
+    if (!review) {
+      return res.status(404).json({ message: "Review not found" });
+    }
+
+    review.ownerResponse = ownerResponse;
+    review.ownerRespondedAt = new Date();
+    await review.save();
+
+    return res.status(200).json({
+      message: review.moderationStatus === "hidden"
+        ? "Owner response saved. This review is still hidden from public view."
+        : "Owner response saved successfully",
+      review,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getAllReviewsForAdmin = async (req, res, next) => {
+  try {
+    const reviews = await db.Review.findAll({
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          attributes: ["id", "title", "imageUrl", "plateNumber", "ownerId"],
+          include: [
+            {
+              model: db.User,
+              as: "owner",
+              attributes: ["id", "firstName", "lastName", "email"],
+            },
+          ],
+        },
+        {
+          model: db.User,
+          as: "user",
+          attributes: ["id", "firstName", "lastName", "email"],
+        },
+        {
+          model: db.Booking,
+          as: "booking",
+          attributes: ["id", "startDate", "endDate", "status"],
+        },
+        {
+          model: db.User,
+          as: "moderator",
+          attributes: ["id", "firstName", "lastName", "email"],
+          required: false,
+        },
+      ],
+      order: [["createdAt", "DESC"]],
+    });
+
+    return res.status(200).json({ reviews });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.moderateReview = async (req, res, next) => {
+  try {
+    const reviewId = Number(req.params.id);
+    const moderationStatus = String(req.body.moderationStatus || "")
+      .trim()
+      .toLowerCase();
+    const moderationReason = String(req.body.moderationReason || "").trim();
+
+    if (!reviewId) {
+      return res.status(400).json({ message: "Invalid review id" });
+    }
+
+    if (!["visible", "hidden"].includes(moderationStatus)) {
+      return res.status(400).json({
+        message: "moderationStatus must be visible or hidden",
+      });
+    }
+
+    const review = await db.Review.findByPk(reviewId);
+
+    if (!review) {
+      return res.status(404).json({ message: "Review not found" });
+    }
+
+    review.moderationStatus = moderationStatus;
+    review.moderationReason = moderationReason || null;
+    review.moderatedAt = new Date();
+    review.moderatedBy = req.userId;
+    await review.save();
+
+    const refreshedReview = await db.Review.findByPk(reviewId, {
+      include: [
+        {
+          model: db.Vehicle,
+          as: "vehicle",
+          attributes: ["id", "title", "imageUrl", "plateNumber", "ownerId"],
+          include: [
+            {
+              model: db.User,
+              as: "owner",
+              attributes: ["id", "firstName", "lastName", "email"],
+            },
+          ],
+        },
+        {
+          model: db.User,
+          as: "user",
+          attributes: ["id", "firstName", "lastName", "email"],
+        },
+        {
+          model: db.Booking,
+          as: "booking",
+          attributes: ["id", "startDate", "endDate", "status"],
+        },
+        {
+          model: db.User,
+          as: "moderator",
+          attributes: ["id", "firstName", "lastName", "email"],
+          required: false,
+        },
+      ],
+    });
+
+    return res.status(200).json({
+      message:
+        moderationStatus === "hidden"
+          ? "Review hidden successfully"
+          : "Review restored successfully",
+      review: refreshedReview,
+    });
   } catch (err) {
     next(err);
   }

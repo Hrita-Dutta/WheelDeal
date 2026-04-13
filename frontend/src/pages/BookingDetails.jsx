@@ -4,6 +4,7 @@ import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 import FullPageLoading from "../components/common/FullPageLoading";
 import PageHeader from "../components/common/PageHeader";
+import { showSuccess, showError } from "../utils/toast";
 
 const API_BASE = "http://localhost:8080/api";
 
@@ -23,6 +24,61 @@ const prettyDriverOption = (value) => {
   if (v === "without_driver") return "Without Driver";
   if (v === "self_drive") return "Self Drive";
   return prettyText(v);
+};
+
+const getPaymentUi = ({ isAccepted, isPaid, paymentMethodLower, paymentStatusLower }) => {
+  if (!isAccepted) {
+    return {
+      tone: "slate",
+      title: "Waiting for approval",
+      description: "Payment actions will appear once the owner accepts the booking.",
+    };
+  }
+
+  if (isPaid) {
+    return {
+      tone: "emerald",
+      title: "Payment completed",
+      description: "This booking is confirmed and fully paid.",
+    };
+  }
+
+  if (paymentMethodLower === "cash") {
+    return {
+      tone: "amber",
+      title: "Cash on pickup selected",
+      description: "Pay the booking amount in cash when you collect the vehicle.",
+    };
+  }
+
+  if (paymentMethodLower === "online" && paymentStatusLower === "initiated") {
+    return {
+      tone: "amber",
+      title: "Online payment in progress",
+      description: "Continue your Khalti payment. You cannot switch methods unless payment fails.",
+    };
+  }
+
+  if (paymentMethodLower === "online") {
+    return {
+      tone: "blue",
+      title: "Online payment selected",
+      description: "Complete payment now to finalize this accepted booking.",
+    };
+  }
+
+  return {
+    tone: "blue",
+    title: "Choose payment method",
+    description: "Select cash on pickup or online payment to continue.",
+  };
+};
+
+const paymentToneClass = {
+  slate: "border-slate-200 bg-slate-50 text-slate-700",
+  blue: "border-[#1E3A5F]/15 bg-[#1E3A5F]/5 text-[#1E3A5F]",
+  amber: "border-amber-200 bg-amber-50 text-amber-700",
+  emerald: "border-emerald-200 bg-emerald-50 text-emerald-700",
 };
 
 const BookingDetails = () => {
@@ -46,6 +102,14 @@ const BookingDetails = () => {
     comment: "",
   });
   const [reviewLoading, setReviewLoading] = useState(false);
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
+  const [onlineSelectLoading, setOnlineSelectLoading] = useState(false);
+  const [modifyLoading, setModifyLoading] = useState(false);
+  const [modifyForm, setModifyForm] = useState({
+    startDate: "",
+    endDate: "",
+  });
 
   const fetchBooking = async () => {
     try {
@@ -57,6 +121,10 @@ const BookingDetails = () => {
       });
 
       setBooking(res.data.booking);
+      setModifyForm({
+        startDate: String(res.data.booking?.startDate || "").slice(0, 10),
+        endDate: String(res.data.booking?.endDate || "").slice(0, 10),
+      });
     } catch (err) {
       setPageError(err.response?.data?.message || err.message);
     } finally {
@@ -75,32 +143,118 @@ const BookingDetails = () => {
   const isAccepted = statusLower === "accepted";
   const isCompleted = statusLower === "completed";
   const isPaid = paymentStatusLower === "paid";
+  const canSelectPaymentMethod =
+    isAccepted && ["unpaid", "failed"].includes(paymentStatusLower || "unpaid");
+  const canContinueOnlinePayment =
+    isAccepted &&
+    !isPaid &&
+    paymentMethodLower === "online" &&
+    ["unpaid", "initiated", "failed"].includes(paymentStatusLower || "unpaid");
 
   const hasReview = !!booking?.review;
   const canReview = role === "customer" && isCompleted && !hasReview;
+  const canModifyBooking =
+    role === "customer" &&
+    ["pending", "accepted"].includes(statusLower) &&
+    !isPaid &&
+    (statusLower !== "accepted" ||
+      ["unpaid", "failed"].includes(paymentStatusLower || "unpaid"));
 
-  const showCashInfo = isAccepted && !isPaid && paymentMethodLower === "cash";
-  const showPayNow = isAccepted && !isPaid && paymentMethodLower === "online";
+  const showCashInfo =
+    isAccepted &&
+    paymentMethodLower === "cash" &&
+    paymentStatusLower === "unpaid";
+  const paymentUi = getPaymentUi({
+    isAccepted,
+    isPaid,
+    paymentMethodLower,
+    paymentStatusLower,
+  });
 
   const total = useMemo(() => {
     return Number(booking?.grandTotal ?? booking?.subtotal ?? 0) || 0;
   }, [booking]);
 
+  const nextStep = useMemo(() => {
+    if (!booking) return "";
+    if (statusLower === "pending") {
+      return "Waiting for the owner to review your booking request.";
+    }
+    if (statusLower === "accepted" && paymentStatusLower === "paid") {
+      return "Your booking is confirmed and paid. Keep the invoice ready for pickup.";
+    }
+    if (statusLower === "accepted" && paymentMethodLower === "cash") {
+      return "Your booking is accepted. Pay the amount in cash at pickup.";
+    }
+    if (statusLower === "accepted") {
+      return "Your booking is accepted. Complete payment to finalize the trip.";
+    }
+    if (statusLower === "completed") {
+      return hasReview
+        ? "This trip is completed and your review has been submitted."
+        : "This trip is completed. You can leave a review now.";
+    }
+    if (statusLower === "cancelled") {
+      return "This booking was cancelled and is no longer active.";
+    }
+    if (statusLower === "rejected") {
+      return "The owner rejected this request. You can browse another vehicle anytime.";
+    }
+    return "Review the booking details below.";
+  }, [
+    booking,
+    statusLower,
+    paymentStatusLower,
+    paymentMethodLower,
+    hasReview,
+  ]);
+
   const handleCashOnPickup = async () => {
     try {
+      setPaymentLoading(true);
+
       await axios.patch(
         `${API_BASE}/bookings/${booking.id}/payment-method`,
         { paymentMethod: "cash" },
         { headers: { Authorization: `Bearer ${token}` } },
       );
+
+      showSuccess("Cash on pickup selected successfully");
       await fetchBooking();
     } catch (err) {
-      alert(err.response?.data?.message || err.message);
+      showError(err.response?.data?.message || err.message);
+    } finally {
+      setPaymentLoading(false);
+    }
+  };
+
+  const handleSelectOnlinePayment = async () => {
+    try {
+      setOnlineSelectLoading(true);
+
+      await axios.patch(
+        `${API_BASE}/bookings/${booking.id}/payment-method`,
+        { paymentMethod: "online" },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      showSuccess("Online payment selected");
+      await fetchBooking();
+    } catch (err) {
+      showError(err.response?.data?.message || err.message);
+    } finally {
+      setOnlineSelectLoading(false);
     }
   };
 
   const handlePayWithKhalti = async () => {
     try {
+      setPaymentLoading(true);
+
       const res = await axios.post(
         `${API_BASE}/payments/khalti/initiate`,
         { bookingId: booking.id },
@@ -108,16 +262,25 @@ const BookingDetails = () => {
       );
 
       const paymentUrl = res.data?.paymentUrl;
-      if (!paymentUrl) return alert("Payment url not received");
 
+      if (!paymentUrl) {
+        showError("Payment URL not received");
+        return;
+      }
+
+      showSuccess("Redirecting to Khalti...");
       window.location.href = paymentUrl;
     } catch (err) {
-      alert(err.response?.data?.message || err.message);
+      showError(err.response?.data?.message || err.message);
+    } finally {
+      setPaymentLoading(false);
     }
   };
 
   const downloadInvoicePdf = async () => {
     try {
+      setInvoiceLoading(true);
+
       const res = await axios.get(
         `${API_BASE}/invoices/bookings/${booking.id}/pdf`,
         {
@@ -135,8 +298,49 @@ const BookingDetails = () => {
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
+
+      showSuccess("Invoice downloaded successfully");
     } catch (err) {
-      alert(err.response?.data?.message || err.message);
+      showError(err.response?.data?.message || err.message);
+    } finally {
+      setInvoiceLoading(false);
+    }
+  };
+
+  const handleModifyChange = (e) => {
+    const { name, value } = e.target;
+    setModifyForm((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleModifyBooking = async () => {
+    try {
+      if (!modifyForm.startDate || !modifyForm.endDate) {
+        showError("Please choose both start and end dates");
+        return;
+      }
+
+      setModifyLoading(true);
+
+      const res = await axios.patch(
+        `${API_BASE}/bookings/${booking.id}/modify`,
+        {
+          startDate: modifyForm.startDate,
+          endDate: modifyForm.endDate,
+        },
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+
+      showSuccess(res.data?.message || "Booking updated successfully");
+      await fetchBooking();
+    } catch (err) {
+      showError(err.response?.data?.message || err.message);
+    } finally {
+      setModifyLoading(false);
     }
   };
 
@@ -169,9 +373,10 @@ const BookingDetails = () => {
         comment: "",
       });
 
+      showSuccess("Review submitted successfully");
       await fetchBooking();
     } catch (err) {
-      alert(err.response?.data?.message || err.message);
+      showError(err.response?.data?.message || err.message);
     } finally {
       setReviewLoading(false);
     }
@@ -212,6 +417,29 @@ const BookingDetails = () => {
       />
 
       <div className="mx-auto container px-4 py-8">
+        <div className="mb-6 rounded-3xl bg-[linear-gradient(135deg,#1E3A5F_0%,#345b86_100%)] p-6 text-white shadow-sm">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-300">
+                Booking lifecycle
+              </div>
+              <div className="mt-2 text-2xl font-semibold">
+                Booking #{booking.id}
+              </div>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-200">
+                {nextStep}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => nav("/bookings")}
+              className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#1E3A5F] hover:bg-slate-100"
+            >
+              Back to My Bookings
+            </button>
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-8 space-y-6">
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
@@ -291,6 +519,35 @@ const BookingDetails = () => {
               </div>
             </div>
 
+            <div className="rounded-2xl border border-slate-200 bg-white p-6">
+              <div className="text-sm font-semibold text-[#1E3A5F]">
+                Booking Progress
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                <StepCard
+                  label="Request"
+                  active={["pending", "accepted", "completed"].includes(
+                    statusLower,
+                  )}
+                  description="Booking has been submitted."
+                />
+                <StepCard
+                  label="Approval"
+                  active={["accepted", "completed"].includes(statusLower)}
+                  description="Owner confirms the vehicle for your dates."
+                />
+                <StepCard
+                  label="Payment / Trip"
+                  active={
+                    ["paid", "unpaid", "initiated", "failed"].includes(
+                      paymentStatusLower,
+                    ) && statusLower !== "pending"
+                  }
+                  description="Choose payment after acceptance and continue to pickup."
+                />
+              </div>
+            </div>
+
             {(isCompleted || hasReview) && (
               <div className="rounded-2xl border border-slate-200 bg-white p-6">
                 <div className="text-sm font-semibold text-[#1E3A5F]">
@@ -362,8 +619,22 @@ const BookingDetails = () => {
 
           <div className="lg:col-span-4">
             <div className="sticky top-24 rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
-              <div className="text-sm font-semibold text-[#1E3A5F]">
-                Actions
+              <div className="rounded-2xl bg-slate-50 p-4">
+                <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+                  Next step
+                </div>
+                <div className="mt-2 text-sm font-semibold text-[#1E3A5F]">
+                  {nextStep}
+                </div>
+              </div>
+
+              <div className="text-sm font-semibold text-[#1E3A5F]">Actions</div>
+
+              <div
+                className={`rounded-xl border p-4 text-sm ${paymentToneClass[paymentUi.tone]}`}
+              >
+                <div className="font-semibold">{paymentUi.title}</div>
+                <div className="mt-1 text-xs leading-5">{paymentUi.description}</div>
               </div>
 
               <button
@@ -374,65 +645,146 @@ const BookingDetails = () => {
                 View Vehicle
               </button>
 
-              {!isAccepted && !isCompleted && (
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
-                  Payment actions will appear after the owner accepts the
-                  booking.
+              {canModifyBooking && (
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-semibold text-[#1E3A5F]">
+                        Modify Dates
+                      </div>
+                      <div className="mt-1 text-xs leading-5 text-slate-500">
+                        Update dates before payment is locked. Accepted bookings
+                        will go back for owner review.
+                      </div>
+                    </div>
+                    <div className="rounded-full bg-white px-3 py-1 text-[11px] font-semibold text-slate-600">
+                      Before payment
+                    </div>
+                  </div>
+
+                  <div className="mt-4 grid gap-3">
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        Start Date
+                      </label>
+                      <input
+                        type="date"
+                        name="startDate"
+                        value={modifyForm.startDate}
+                        onChange={handleModifyChange}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-semibold text-slate-700">
+                        End Date
+                      </label>
+                      <input
+                        type="date"
+                        name="endDate"
+                        value={modifyForm.endDate}
+                        onChange={handleModifyChange}
+                        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-slate-300"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-3 grid gap-2">
+                    <button
+                      type="button"
+                      onClick={handleModifyBooking}
+                      disabled={modifyLoading}
+                      className="w-full rounded-xl bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
+                    >
+                      {modifyLoading ? "Updating..." : "Save New Dates"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setModifyForm({
+                          startDate: String(booking.startDate || "").slice(0, 10),
+                          endDate: String(booking.endDate || "").slice(0, 10),
+                        })
+                      }
+                      disabled={modifyLoading}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      Reset Dates
+                    </button>
+                  </div>
                 </div>
               )}
 
               {isAccepted && !isPaid && (
                 <>
-                  <button
-                    type="button"
-                    onClick={handleCashOnPickup}
-                    className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold hover:bg-slate-50"
-                  >
-                    Select Cash on Pickup
-                  </button>
-
-                  {showPayNow ? (
-                    <button
-                      type="button"
-                      onClick={handlePayWithKhalti}
-                      className="w-full rounded-xl bg-[#FF6D3A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#ff5b20]"
-                    >
-                      Pay Now (Khalti)
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        axios
-                          .patch(
-                            `${API_BASE}/bookings/${booking.id}/payment-method`,
-                            { paymentMethod: "online" },
-                            {
-                              headers: {
-                                Authorization: `Bearer ${token}`,
-                              },
-                            },
-                          )
-                          .then(fetchBooking)
-                          .catch((err) =>
-                            alert(err.response?.data?.message || err.message),
-                          )
-                      }
-                      className="w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold hover:bg-slate-50"
-                    >
-                      Select Online Payment
-                    </button>
-                  )}
-
-                  {showCashInfo && (
-                    <div className="text-xs text-slate-600">
-                      Cash selected. Pay at pickup.
+                  {canSelectPaymentMethod && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                        Payment Method
+                      </div>
+                      <div className="mt-3 grid gap-2">
+                        <button
+                          type="button"
+                          onClick={handleCashOnPickup}
+                          disabled={paymentLoading || onlineSelectLoading}
+                          className={`w-full rounded-xl px-4 py-3 text-sm font-semibold disabled:opacity-60 ${
+                            paymentMethodLower === "cash"
+                              ? "border border-amber-200 bg-amber-50 text-amber-700"
+                              : "border border-slate-200 bg-white hover:bg-slate-50"
+                          }`}
+                        >
+                          {paymentLoading && paymentMethodLower !== "online"
+                            ? "Processing..."
+                            : !paymentMethodLower
+                              ? "Cash on Pickup"
+                            : paymentMethodLower === "cash"
+                              ? "Cash Selected"
+                              : "Switch to Cash"}
+                        </button>
+                        {paymentMethodLower !== "online" && (
+                          <button
+                            type="button"
+                            onClick={handleSelectOnlinePayment}
+                            disabled={onlineSelectLoading || paymentLoading}
+                            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold hover:bg-slate-50 disabled:opacity-60"
+                          >
+                            {onlineSelectLoading
+                              ? "Selecting..."
+                              : !paymentMethodLower
+                                ? "Online Payment"
+                                : "Switch to Online"}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
 
-                  {showPayNow && (
-                    <div className="text-xs text-slate-600">
-                      Online selected. Click Pay Now to continue.
+                  {canContinueOnlinePayment && paymentMethodLower === "online" ? (
+                    <button
+                      type="button"
+                      onClick={handlePayWithKhalti}
+                      disabled={paymentLoading}
+                      className="w-full rounded-xl bg-[#FF6D3A] px-4 py-3 text-sm font-semibold text-white hover:bg-[#ff5b20] disabled:opacity-60"
+                    >
+                      {paymentLoading
+                        ? "Redirecting..."
+                        : paymentStatusLower === "initiated"
+                          ? "Continue Payment (Khalti)"
+                          : "Pay Now (Khalti)"}
+                    </button>
+                  ) : null}
+
+                  {showCashInfo && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700">
+                      Cash selected. No further payment step is needed until pickup.
+                    </div>
+                  )}
+
+                  {canContinueOnlinePayment && paymentMethodLower === "online" && (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-600">
+                      Online selected. Click{" "}
+                      {paymentStatusLower === "initiated" ? "Continue Payment" : "Pay Now"}{" "}
+                      to continue.
                     </div>
                   )}
                 </>
@@ -442,9 +794,10 @@ const BookingDetails = () => {
                 <button
                   type="button"
                   onClick={downloadInvoicePdf}
-                  className="w-full rounded-xl bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+                  disabled={invoiceLoading}
+                  className="w-full rounded-xl bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60"
                 >
-                  Download Invoice (PDF)
+                  {invoiceLoading ? "Downloading..." : "Download Invoice (PDF)"}
                 </button>
               )}
             </div>
@@ -471,6 +824,23 @@ function Row({ label, value }) {
     <div className="flex items-center justify-between">
       <div className="text-slate-600">{label}</div>
       <div className="font-semibold text-slate-800">{value}</div>
+    </div>
+  );
+}
+
+function StepCard({ label, description, active }) {
+  return (
+    <div
+      className={`rounded-xl border p-4 ${
+        active
+          ? "border-[#1E3A5F]/20 bg-[#1E3A5F]/5"
+          : "border-slate-200 bg-slate-50"
+      }`}
+    >
+      <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">
+        {label}
+      </div>
+      <div className="mt-2 text-sm leading-6 text-slate-600">{description}</div>
     </div>
   );
 }

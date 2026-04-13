@@ -22,6 +22,37 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
 
+      ownerResponse: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+
+      ownerRespondedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+
+      moderationStatus: {
+        type: DataTypes.ENUM("visible", "hidden"),
+        allowNull: false,
+        defaultValue: "visible",
+      },
+
+      moderationReason: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+
+      moderatedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+
+      moderatedBy: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
+
       userId: {
         type: DataTypes.INTEGER,
         allowNull: false,

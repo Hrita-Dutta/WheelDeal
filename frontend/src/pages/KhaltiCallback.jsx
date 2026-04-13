@@ -42,7 +42,7 @@ const KhaltiCallback = () => {
           { headers: { Authorization: `Bearer ${token}` } },
         );
 
-        const paymentStatus = res.data?.bookingPaymentStatus;
+        const paymentStatus = res.data?.paymentStatus;
 
         if (String(paymentStatus || "").toLowerCase() === "paid") {
           setMsg("Payment successful! Your booking is now paid.");
@@ -63,11 +63,12 @@ const KhaltiCallback = () => {
   }, [nav, params]);
 
   return (
-    <div className="min-h-screen bg-slate-50 grid place-items-center p-6">
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 text-center">
-        <h1 className="text-xl font-bold text-slate-900">Khalti Payment</h1>
+    <div className="wd-auth-shell grid place-items-center p-6">
+      <div className="wd-auth-panel w-full max-w-lg p-8 text-center">
+        <span className="wd-kicker">Payment Status</span>
+        <h1 className="mt-3 text-xl font-bold text-[var(--wd-primary)]">Khalti Payment</h1>
 
-        <div className="mt-4 text-sm text-slate-700">
+        <div className="mt-4 text-sm text-[var(--wd-text)]">
           {loading ? "Verifying payment..." : msg}
         </div>
 
@@ -75,7 +76,7 @@ const KhaltiCallback = () => {
           <button
             type="button"
             onClick={() => nav("/bookings")}
-            className="mt-6 rounded-xl bg-[#1E3A5F] px-5 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+            className="wd-btn-secondary mt-6 px-5 py-3 text-sm"
           >
             Go To Bookings
           </button>

@@ -2,17 +2,19 @@ import React from "react";
 
 const Banner = ({ subTitle, title, description }) => {
   return (
-    <>
-      <section className="bg-[#1E3A5F] flex justify-center">
-        <div className="text-white py-20 w-full lg:container">
-          <div className="container px-6 w-full lg:w-[50%]">
-            <span className="font-bold text-[#FF6D3A] ">{subTitle}</span>
-            <h1 className="text-4xl lg:text-5xl font-bold mb-4 ">{title}</h1>
-            <p className="text-[#94A3B8] max-w-3xl">{description}</p>
-          </div>
+    <section className="wd-hero-banner flex justify-center">
+      <div className="wd-page-container w-full py-20 lg:py-24">
+        <div className="max-w-3xl">
+          {subTitle ? <span className="wd-kicker text-orange-300">{subTitle}</span> : null}
+          <h1 className="mt-3 text-4xl font-bold tracking-tight lg:text-5xl">
+            {title}
+          </h1>
+          <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-200 sm:text-base">
+            {description}
+          </p>
         </div>
-      </section>
-    </>
+      </div>
+    </section>
   );
 };
 

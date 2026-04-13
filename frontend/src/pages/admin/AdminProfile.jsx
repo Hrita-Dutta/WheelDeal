@@ -1,11 +1,19 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { useSelector } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { showSuccess, showError } from "../../utils/toast";
+import { updateCurrentUser } from "../../features/auth/authSlice";
+import uploadToCloudinary from "../../utils/uploadToClaudinary";
+import {
+  AdminMetricCard,
+  AdminPanelShell,
+  AdminSurface,
+} from "../../components/common/AdminPanelShell";
 
 const API_BASE = "http://localhost:8080/api";
 
 const AdminProfile = () => {
+  const dispatch = useDispatch();
   const tokenFromRedux = useSelector((state) => state.auth.token);
   const token = tokenFromRedux || localStorage.getItem("token");
 
@@ -15,10 +23,12 @@ const AdminProfile = () => {
     lastName: "",
     email: "",
     phone: "",
+    image: "",
   });
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [pageError, setPageError] = useState("");
 
   const fetchProfile = async () => {
@@ -39,6 +49,7 @@ const AdminProfile = () => {
         lastName: data.lastName || "",
         email: data.email || "",
         phone: data.phone || "",
+        image: data.image || "",
       });
     } catch (err) {
       setPageError(err.response?.data?.message || err.message);
@@ -65,6 +76,26 @@ const AdminProfile = () => {
     }));
   };
 
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    try {
+      setUploadingImage(true);
+      const uploaded = await uploadToCloudinary(file, "profiles");
+      setFormData((prev) => ({
+        ...prev,
+        image: uploaded.secureUrl,
+      }));
+      showSuccess("Profile photo uploaded");
+    } catch (err) {
+      showError(err.message || "Image upload failed");
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -79,6 +110,7 @@ const AdminProfile = () => {
       });
 
       setAdmin(res.data.admin);
+      dispatch(updateCurrentUser(res.data.admin));
       showSuccess("Admin profile updated successfully!");
     } catch (err) {
       showError(err.response?.data?.message || "Profile update failed");
@@ -94,8 +126,8 @@ const AdminProfile = () => {
 
   if (loading) {
     return (
-      <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
+      <div className="flex-1 min-h-screen bg-[var(--wd-bg)] p-5 md:p-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           Loading admin profile...
         </div>
       </div>
@@ -103,27 +135,45 @@ const AdminProfile = () => {
   }
 
   return (
-    <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-800">Admin Profile</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          View and update your admin account information
-        </p>
-      </div>
-
+    <AdminPanelShell
+      title="Admin Profile"
+      description="View and update your admin account information."
+      stats={[
+        { label: "Admin ID", value: admin?.id || "-" },
+        { label: "Account Status", value: admin?.status || "-" },
+        { label: "Joined On", value: joinedDate },
+      ]}
+    >
       {pageError && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 mb-6 text-rose-700">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
           {pageError}
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-          <h2 className="text-xl font-bold text-slate-800 mb-6">
-            Account Summary
-          </h2>
+      <div className="grid gap-4 md:grid-cols-3">
+        <AdminMetricCard
+          label="Role"
+          value={admin?.role || "-"}
+          detail="Administrative access to platform moderation and settings."
+        />
+        <AdminMetricCard
+          label="Email"
+          value={admin?.email || "-"}
+          detail="Primary account email for admin communication."
+        />
+        <AdminMetricCard
+          label="Phone"
+          value={admin?.phone || "-"}
+          detail="Contact number stored on your admin account."
+        />
+      </div>
 
-          <div className="space-y-4">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+        <AdminSurface
+          title="Account Summary"
+          description="Quick account details"
+        >
+          <div className="space-y-4 p-6">
             <SummaryItem label="Admin ID" value={admin?.id || "-"} />
             <SummaryItem label="Role" value={admin?.role || "-"} capitalize />
             <SummaryItem
@@ -133,17 +183,51 @@ const AdminProfile = () => {
             />
             <SummaryItem label="Joined On" value={joinedDate} />
           </div>
-        </div>
+        </AdminSurface>
 
-        <div className="xl:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-200 p-6">
-          <h2 className="text-xl font-bold text-slate-800 mb-6">
-            Edit Profile
-          </h2>
-
+        <AdminSurface
+          title="Edit Profile"
+          description="Keep your admin account details up to date"
+          className="xl:col-span-2"
+        >
           <form
             onSubmit={handleSubmit}
-            className="grid grid-cols-1 md:grid-cols-2 gap-5"
+            className="grid grid-cols-1 gap-5 p-6 md:grid-cols-2"
           >
+            <div className="md:col-span-2 flex items-center gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+              {formData.image ? (
+                <img
+                  src={formData.image}
+                  alt="Profile"
+                  className="h-20 w-20 rounded-full border border-slate-200 object-cover"
+                />
+              ) : (
+                <div className="grid h-20 w-20 place-items-center rounded-full bg-[#1E3A5F] text-xl font-bold text-white">
+                  {(formData.firstName?.[0] || "U").toUpperCase()}
+                </div>
+              )}
+
+              <div>
+                <label className="inline-flex cursor-pointer items-center rounded-xl bg-[#1E3A5F] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">
+                  {uploadingImage
+                    ? "Uploading..."
+                    : formData.image
+                      ? "Change Photo"
+                      : "Add Photo"}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleImageUpload}
+                    disabled={uploadingImage}
+                  />
+                </label>
+                <p className="mt-2 text-xs text-slate-500">
+                  JPG, PNG, or WebP profile photo
+                </p>
+              </div>
+            </div>
+
             <InputField
               label="First Name"
               name="firstName"
@@ -176,16 +260,20 @@ const AdminProfile = () => {
             <div className="md:col-span-2 pt-2">
               <button
                 type="submit"
-                disabled={saving}
-                className="px-6 py-3 bg-orange-500 text-white rounded-xl font-semibold hover:bg-orange-600 transition-colors disabled:opacity-60"
+                disabled={saving || uploadingImage}
+                className="rounded-xl bg-orange-500 px-6 py-3 font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-60"
               >
-                {saving ? "Saving..." : "Save Profile"}
+                {saving
+                  ? "Saving..."
+                  : uploadingImage
+                    ? "Uploading..."
+                    : "Save Profile"}
               </button>
             </div>
           </form>
-        </div>
+        </AdminSurface>
       </div>
-    </div>
+    </AdminPanelShell>
   );
 };
 

@@ -64,7 +64,7 @@ exports.getAdminDashboard = async (req, res, next) => {
         {
           model: db.Vehicle,
           as: "vehicle",
-          attributes: ["id", "title"],
+          attributes: ["id", "title", "city"],
         },
         {
           model: db.User,
@@ -98,10 +98,35 @@ exports.getAdminDashboard = async (req, res, next) => {
     const pendingBookings = bookings.filter(
       (b) => b.status === "pending",
     ).length;
+    const acceptedBookings = bookings.filter(
+      (b) => b.status === "accepted",
+    ).length;
+    const cancelledBookings = bookings.filter(
+      (b) => b.status === "cancelled",
+    ).length;
+    const rejectedBookings = bookings.filter(
+      (b) => b.status === "rejected",
+    ).length;
+    const paidBookings = bookings.filter((b) => b.paymentStatus === "paid").length;
+    const refundedBookings = bookings.filter(
+      (b) => b.paymentStatus === "refunded",
+    ).length;
+    const onlinePayments = bookings.filter(
+      (b) => b.paymentMethod === "online",
+    ).length;
+    const cashPayments = bookings.filter((b) => b.paymentMethod === "cash").length;
+    const noPaymentSelected = bookings.filter((b) => !b.paymentMethod).length;
 
     const totalRevenue = bookings
       .filter((b) => b.paymentStatus === "paid")
       .reduce((sum, b) => sum + Number(b.grandTotal || 0), 0);
+    const refundedAmount = bookings
+      .filter((b) => b.paymentStatus === "refunded")
+      .reduce((sum, b) => sum + Number(b.grandTotal || 0), 0);
+    const netRevenue = totalRevenue - refundedAmount;
+    const cancellationRate = totalBookings
+      ? Number(((cancelledBookings / totalBookings) * 100).toFixed(1))
+      : 0;
 
     const recentUsers = users.slice(0, 5).map((user) => ({
       id: user.id,
@@ -139,12 +164,64 @@ exports.getAdminDashboard = async (req, res, next) => {
 
     // Monthly booking trend
     const monthMap = {};
+    const revenueMonthMap = {};
+    const vehiclePerformanceMap = {};
+    const cityDemandMap = {};
     bookings.forEach((booking) => {
       const d = new Date(booking.createdAt);
       if (Number.isNaN(d.getTime())) return;
 
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       monthMap[key] = (monthMap[key] || 0) + 1;
+
+      if (booking.paymentStatus === "paid") {
+        revenueMonthMap[key] =
+          (revenueMonthMap[key] || 0) + Number(booking.grandTotal || 0);
+      }
+
+      const vehicleId = booking.vehicle?.id;
+      if (vehicleId) {
+        const vehicleKey = String(vehicleId);
+        if (!vehiclePerformanceMap[vehicleKey]) {
+          vehiclePerformanceMap[vehicleKey] = {
+            vehicleId,
+            title: booking.vehicle?.title || `Vehicle #${vehicleId}`,
+            bookings: 0,
+            completedTrips: 0,
+            cancelledTrips: 0,
+            revenue: 0,
+          };
+        }
+
+        vehiclePerformanceMap[vehicleKey].bookings += 1;
+        if (booking.status === "completed") {
+          vehiclePerformanceMap[vehicleKey].completedTrips += 1;
+        }
+        if (booking.status === "cancelled") {
+          vehiclePerformanceMap[vehicleKey].cancelledTrips += 1;
+        }
+        if (booking.paymentStatus === "paid") {
+          vehiclePerformanceMap[vehicleKey].revenue += Number(
+            booking.grandTotal || 0,
+          );
+        }
+      }
+
+      const city = String(booking.vehicle?.city || "").trim();
+      if (city) {
+        if (!cityDemandMap[city]) {
+          cityDemandMap[city] = {
+            city,
+            bookings: 0,
+            revenue: 0,
+          };
+        }
+
+        cityDemandMap[city].bookings += 1;
+        if (booking.paymentStatus === "paid") {
+          cityDemandMap[city].revenue += Number(booking.grandTotal || 0);
+        }
+      }
     });
 
     const bookingTrend = Object.entries(monthMap)
@@ -165,12 +242,58 @@ exports.getAdminDashboard = async (req, res, next) => {
       .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
       .slice(-6);
 
+    const revenueTrend = Object.entries(revenueMonthMap)
+      .map(([monthKey, revenue]) => {
+        const [year, month] = monthKey.split("-");
+        const date = new Date(Number(year), Number(month) - 1, 1);
+        const label = date.toLocaleString("default", {
+          month: "short",
+          year: "2-digit",
+        });
+
+        return {
+          monthKey,
+          month: label,
+          revenue: Number(revenue.toFixed(2)),
+        };
+      })
+      .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
+      .slice(-6);
+
     // Vehicle approval pie data
     const vehicleApprovalData = [
       { name: "Approved", value: approvedVehicles },
       { name: "Pending", value: pendingVehicles },
       { name: "Rejected", value: rejectedVehicles },
     ];
+
+    const bookingStatusData = [
+      { name: "Pending", value: pendingBookings },
+      { name: "Accepted", value: acceptedBookings },
+      { name: "Completed", value: completedBookings },
+      { name: "Cancelled", value: cancelledBookings },
+      { name: "Rejected", value: rejectedBookings },
+    ];
+
+    const paymentMethodData = [
+      { name: "Online", value: onlinePayments },
+      { name: "Cash", value: cashPayments },
+      { name: "Not Selected", value: noPaymentSelected },
+    ];
+
+    const topVehicles = Object.values(vehiclePerformanceMap)
+      .sort((a, b) => {
+        if (b.bookings !== a.bookings) return b.bookings - a.bookings;
+        return b.revenue - a.revenue;
+      })
+      .slice(0, 5);
+
+    const cityDemand = Object.values(cityDemandMap)
+      .sort((a, b) => {
+        if (b.bookings !== a.bookings) return b.bookings - a.bookings;
+        return b.revenue - a.revenue;
+      })
+      .slice(0, 5);
 
     return res.status(200).json({
       stats: {
@@ -185,12 +308,25 @@ exports.getAdminDashboard = async (req, res, next) => {
         totalBookings,
         completedBookings,
         pendingBookings,
+        acceptedBookings,
+        cancelledBookings,
+        rejectedBookings,
+        paidBookings,
+        refundedBookings,
         totalRevenue,
+        refundedAmount,
+        netRevenue,
+        cancellationRate,
       },
       recentUsers,
       recentBookings,
       bookingTrend,
+      revenueTrend,
       vehicleApprovalData,
+      bookingStatusData,
+      paymentMethodData,
+      topVehicles,
+      cityDemand,
     });
   } catch (err) {
     next(err);
@@ -345,6 +481,7 @@ exports.getAdminProfile = async (req, res, next) => {
         "lastName",
         "email",
         "phone",
+        "image",
         "role",
         "status",
         "createdAt",
@@ -375,7 +512,7 @@ exports.updateAdminProfile = async (req, res, next) => {
       return res.status(404).json({ message: "Admin not found" });
     }
 
-    const { firstName, lastName, email, phone } = req.body;
+    const { firstName, lastName, email, phone, image } = req.body;
 
     if (email && email !== admin.email) {
       const existingEmail = await db.User.findOne({
@@ -392,6 +529,7 @@ exports.updateAdminProfile = async (req, res, next) => {
       lastName: lastName ?? admin.lastName,
       email: email ?? admin.email,
       phone: phone ?? admin.phone,
+      image: image ?? admin.image,
     });
 
     return res.status(200).json({
@@ -402,6 +540,7 @@ exports.updateAdminProfile = async (req, res, next) => {
         lastName: admin.lastName,
         email: admin.email,
         phone: admin.phone,
+        image: admin.image,
         role: admin.role,
         status: admin.status,
         createdAt: admin.createdAt,

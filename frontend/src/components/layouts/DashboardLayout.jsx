@@ -7,13 +7,13 @@ import DynamicSidebar from "./sidebar/DynamicSidebar";
 
 const DashboardLayout = () => {
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="wd-dashboard-shell flex min-h-screen flex-col">
       {/* <Header /> */}
 
-      <div className="flex flex-1">
+      <div className="flex flex-1 min-w-0">
         <DynamicSidebar />
 
-        <main className="flex-1 bg-gray-100">
+        <main className="flex-1 min-w-0 bg-transparent">
           <Outlet />
         </main>
       </div>

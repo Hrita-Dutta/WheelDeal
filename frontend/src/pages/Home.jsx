@@ -21,39 +21,117 @@ const Home = () => {
 
   const isLoggedIn = !!user && !!token;
 
+  const highlights = [
+    { label: "Verified Vehicles", value: "Owner-approved listings" },
+    { label: "Flexible Rentals", value: "Self-drive or with driver" },
+    { label: "Secure Booking", value: "Track status and payments online" },
+  ];
+
+  const quickLinks = [
+    {
+      title: "Airport & city rides",
+      description: "Reliable cars and SUVs for everyday travel.",
+      to: "/vehicles?vehicleType=car",
+    },
+    {
+      title: "Family trips",
+      description: "Spacious vans and SUVs with flexible seating.",
+      to: "/vehicles?vehicleType=van",
+    },
+    {
+      title: "Special events",
+      description: "Wedding and luxury vehicles for memorable days.",
+      to: "/vehicles?category=wedding",
+    },
+  ];
+
   return (
     <>
-      {/* Hero Section */}
-      <section className="flex flex-col lg:flex-row min-h-[calc(100vh-60px)] bg-[#F8FAFC] justify-center">
-        <div className="flex flex-col justify-center gap-6 lg:gap-10 px-6 sm:px-10 lg:px-20 py-12 lg:py-20 w-full lg:w-1/2">
-          <hr className="w-16 border-t-4 border-[#FF6D3A] rounded-2xl" />
+      <section className="bg-[linear-gradient(180deg,#f8fafc_0%,#eef4fb_100%)]">
+        <div className="mx-auto container px-4 py-8 sm:py-10 lg:py-14">
+          <div className="grid min-h-[calc(100vh-140px)] items-center gap-8 lg:grid-cols-[1fr_1fr]">
+            <div className="space-y-8">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[#1E3A5F]/10 bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#1E3A5F] shadow-sm">
+                WheelDeal Marketplace
+              </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-7xl font-bold text-[#1E3A5F] leading-tight lg:leading-[1.15] italic">
-            Rent Your Perfect <br />
-            <span className="text-[#FF6D3A]">Ride</span>
-          </h1>
+              <div className="space-y-5">
+                <h1 className="max-w-3xl text-4xl font-bold leading-tight text-[#1E3A5F] sm:text-5xl lg:text-6xl">
+                  Rent your perfect ride with a simple and trusted booking
+                  flow.
+                </h1>
 
-          <p className="text-gray-600 text-base sm:text-lg">
-            Discover verified vehicles for every journey.
-            <br />
-            Book instantly. Drive confidently.
-          </p>
+                <p className="max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+                  Browse verified vehicles, compare rental options, and book
+                  confidently for daily travel, events, and road trips.
+                </p>
+              </div>
 
-          <button
-            onClick={() => nav("/vehicles")}
-            className="bg-[#FF6D3A] border text-white px-6 py-3 rounded-xl w-fit hover:bg-white hover:text-[#FF6D3A] hover:border-[#FF6D3A] transition duration-300 ease-in-out"
-          >
-            Browse Vehicles
-          </button>
-        </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <button
+                  onClick={() => nav("/vehicles")}
+                  className="wd-btn-primary px-6 py-3 text-sm shadow-sm"
+                >
+                  Browse Vehicles
+                </button>
+                <button
+                  onClick={() => nav("/vehicles?category=with_driver")}
+                  className="wd-btn-ghost px-6 py-3 text-sm transition"
+                >
+                  Explore With Driver
+                </button>
+              </div>
 
-        <div className="flex justify-center items-center bg-white rounded-t-[3rem] lg:rounded-l-full lg:rounded-tr-none w-full lg:w-1/2 px-6 py-8">
-          <div className="w-full max-w-2xl">
-            <img
-              src={carImg}
-              alt="Hero vehicle"
-              className="w-full h-auto object-contain"
-            />
+              <div className="grid gap-3 sm:grid-cols-3">
+                {highlights.map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                  >
+                    <div className="text-sm font-semibold text-[#1E3A5F]">
+                      {item.label}
+                    </div>
+                    <div className="mt-1 text-xs leading-5 text-slate-500">
+                      {item.value}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative">
+              <div className="absolute left-8 top-12 h-20 w-20 rounded-full bg-[rgba(30,58,95,0.08)] blur-2xl" />
+              <div className="absolute right-10 bottom-10 h-24 w-24 rounded-full bg-[rgba(255,109,58,0.14)] blur-2xl" />
+
+              <div className="relative rounded-[2rem] bg-white p-6 shadow-[0_20px_70px_rgba(30,58,95,0.08)] ring-1 ring-slate-200 sm:p-8">
+                <img
+                  src={carImg}
+                  alt="Hero vehicle"
+                  className="mx-auto h-auto w-full max-w-2xl object-contain"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-10 grid gap-3 sm:grid-cols-3">
+            {quickLinks.map((item) => (
+              <button
+                key={item.title}
+                type="button"
+                onClick={() => nav(item.to)}
+                className="rounded-2xl border border-slate-200 bg-white p-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-[#1E3A5F]/20 hover:shadow-md"
+              >
+                <div className="text-xs font-semibold uppercase tracking-[0.14em] text-[#FF6D3A]">
+                  Explore
+                </div>
+                <div className="mt-2 text-sm font-semibold text-[#1E3A5F]">
+                  {item.title}
+                </div>
+                <div className="mt-2 text-xs leading-5 text-slate-500">
+                  {item.description}
+                </div>
+              </button>
+            ))}
           </div>
         </div>
       </section>

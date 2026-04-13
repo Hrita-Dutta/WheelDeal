@@ -101,6 +101,19 @@ db.Review.belongsTo(db.Booking, {
   onUpdate: "CASCADE",
 });
 
+db.User.hasMany(db.Review, {
+  foreignKey: "moderatedBy",
+  as: "moderatedReviews",
+  onDelete: "SET NULL",
+  onUpdate: "CASCADE",
+});
+db.Review.belongsTo(db.User, {
+  foreignKey: "moderatedBy",
+  as: "moderator",
+  onDelete: "SET NULL",
+  onUpdate: "CASCADE",
+});
+
 // User -> Favorite
 db.User.hasMany(db.Favorite, {
   foreignKey: "userId",

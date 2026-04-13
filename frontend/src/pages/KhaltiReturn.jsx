@@ -108,15 +108,16 @@ export default function KhaltiReturn() {
   }, [bookingId, pidx, statusFromUrl, nav]);
 
   return (
-    <div className="min-h-screen bg-slate-50 grid place-items-center px-4">
-      <div className="w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-bold text-slate-900">Khalti Payment</h1>
+    <div className="wd-auth-shell grid place-items-center px-4">
+      <div className="wd-auth-panel w-full max-w-xl p-8">
+        <span className="wd-kicker">Payment Status</span>
+        <h1 className="mt-3 text-xl font-bold text-[var(--wd-primary)]">Khalti Payment</h1>
 
-        <div className="mt-3 text-sm text-slate-600">
+        <div className="mt-3 text-sm text-[var(--wd-text-muted)]">
           {loading ? "Verifying your payment..." : msg}
         </div>
 
-        <div className="mt-4 text-xs text-slate-400">
+        <div className="mt-4 rounded-xl border border-[var(--wd-border)] bg-[var(--wd-surface-muted)] px-4 py-3 text-xs text-[var(--wd-text-muted)]">
           Booking ID: {bookingId || "—"} <br />
           pidx: {pidx || "—"} <br />
           Khalti status (from return url): {statusFromUrl || "—"}
@@ -126,7 +127,7 @@ export default function KhaltiReturn() {
           <button
             type="button"
             onClick={() => nav(`/bookings/${bookingId}`)}
-            className="mt-5 w-full rounded-xl bg-[#1E3A5F] px-4 py-3 text-sm font-semibold text-white hover:bg-slate-800"
+            className="wd-btn-secondary mt-5 w-full px-4 py-3 text-sm"
           >
             Go to Booking Details
           </button>

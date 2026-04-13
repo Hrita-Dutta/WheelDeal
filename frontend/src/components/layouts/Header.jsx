@@ -4,6 +4,11 @@ import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import styles from "./Header.module.css";
 import { useSelector, useDispatch } from "react-redux";
 import { logout } from "../../features/auth/authSlice";
+import NotificationBell from "../common/NotificationBell";
+import {
+  clearNotificationsState,
+  closeNotifications,
+} from "../../features/notifications/notificationsSlice";
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -15,12 +20,15 @@ const Header = () => {
 
   const { user, token } = useSelector((state) => state.auth);
   const isLoggedIn = !!token;
+  const storedUser = JSON.parse(localStorage.getItem("user") || "null");
+  const effectiveUser = user || storedUser;
+  const isCustomer = effectiveUser?.role === "customer";
 
   const fullName = useMemo(() => {
-    const fn = user?.firstName || "";
-    const ln = user?.lastName || "";
+    const fn = effectiveUser?.firstName || "";
+    const ln = effectiveUser?.lastName || "";
     return `${fn} ${ln}`.trim();
-  }, [user]);
+  }, [effectiveUser]);
 
   const initials = useMemo(() => {
     const name = fullName || "User";
@@ -39,10 +47,12 @@ const Header = () => {
 
   useEffect(() => {
     closeAll();
-  }, [location.pathname]);
+    dispatch(closeNotifications());
+  }, [dispatch, location.pathname]);
 
   const handleLogout = () => {
     closeAll();
+    dispatch(clearNotificationsState());
     dispatch(logout());
     navigate("/login");
   };
@@ -56,14 +66,14 @@ const Header = () => {
     [
       "block w-full rounded-xl px-4 py-3 text-sm font-semibold transition",
       isActive
-        ? "bg-slate-100 text-[#1E3A5F]"
+        ? "bg-[var(--wd-primary-soft)] text-[var(--wd-primary)]"
         : "text-slate-700 hover:bg-slate-50",
     ].join(" ");
 
   return (
     <>
-      <header className="sticky top-0 z-50 bg-white">
-        <nav className="border-b border-slate-100">
+      <header className="sticky top-0 z-50 bg-white/95 backdrop-blur">
+        <nav className="border-b border-[var(--wd-border)]">
           <div className="mx-auto w-full lg:container px-4">
             {/* lock height so row never jumps */}
             <div className="flex items-center justify-between py-3 h-16">
@@ -107,19 +117,21 @@ const Header = () => {
                   <>
                     <NavLink
                       to="/register"
-                      className="rounded-xl bg-[#FF6D3A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#ff5a20] transition"
+                      className="wd-btn-primary px-5 py-2.5 text-sm"
                     >
                       Book Now
                     </NavLink>
                     <NavLink
                       to="/login"
-                      className="rounded-xl border border-[#1E3A5F] px-5 py-2.5 text-sm font-semibold text-[#1E3A5F] hover:bg-[#1E3A5F] hover:text-white transition"
+                      className="wd-btn-ghost px-5 py-2.5 text-sm transition"
                     >
                       Log In
                     </NavLink>
                   </>
                 ) : (
                   <>
+                    {isCustomer && <NotificationBell />}
+
                     {isProfileOpen && (
                       <button
                         type="button"
@@ -133,26 +145,26 @@ const Header = () => {
                       <button
                         type="button"
                         onClick={() => setIsProfileOpen((p) => !p)}
-                        className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2 hover:bg-slate-50 transition"
+                        className="flex items-center gap-3 rounded-xl border border-[var(--wd-border)] bg-white px-3 py-2 hover:bg-[var(--wd-surface-muted)] transition"
                       >
-                        {user?.image ? (
+                        {effectiveUser?.image ? (
                           <img
-                            src={user.image}
+                            src={effectiveUser.image}
                             alt="Profile"
                             className="h-10 w-10 rounded-full object-cover border border-slate-200"
                           />
                         ) : (
-                          <div className="h-10 w-10 rounded-full bg-[#1E3A5F] text-white grid place-items-center font-bold text-sm">
+                          <div className="grid h-10 w-10 place-items-center rounded-full bg-[var(--wd-primary)] text-sm font-bold text-white">
                             {initials}
                           </div>
                         )}
 
                         <div className="text-left leading-tight">
-                          <div className="text-sm font-semibold text-[#1E3A5F]">
+                          <div className="text-sm font-semibold text-[var(--wd-primary)]">
                             {fullName || "Customer"}
                           </div>
                           <div className="text-xs text-slate-500">
-                            {user?.role || "customer"}
+                            {effectiveUser?.role || "customer"}
                           </div>
                         </div>
 
@@ -160,36 +172,36 @@ const Header = () => {
                       </button>
 
                       {isProfileOpen && (
-                        <div className="absolute right-0 mt-2 w-56 rounded-xl border border-slate-200 bg-white shadow-lg overflow-hidden">
-                          <div className="px-4 py-3 border-b border-slate-200">
-                            <p className="text-sm font-semibold text-[#1E3A5F]">
+                        <div className="absolute right-0 mt-2 w-56 overflow-hidden rounded-xl border border-[var(--wd-border)] bg-white shadow-lg">
+                          <div className="border-b border-[var(--wd-border)] px-4 py-3">
+                            <p className="text-sm font-semibold text-[var(--wd-primary)]">
                               Signed in
                             </p>
                             <p className="text-xs text-slate-500">
-                              {user?.email || "—"}
+                              {effectiveUser?.email || "—"}
                             </p>
                           </div>
 
                           <div className="py-2">
                             <NavLink
-                              to="customer/profile"
-                              className="block px-4 py-2 text-sm text-[#1E3A5F] hover:bg-slate-50"
+                              to="/customer/dashboard"
+                              className="block px-4 py-2 text-sm text-[var(--wd-primary)] hover:bg-[var(--wd-surface-muted)]"
+                              onClick={() => setIsProfileOpen(false)}
+                            >
+                              Dashboard
+                            </NavLink>
+
+                            <NavLink
+                              to="/customer/profile"
+                              className="block px-4 py-2 text-sm text-[var(--wd-primary)] hover:bg-[var(--wd-surface-muted)]"
                               onClick={() => setIsProfileOpen(false)}
                             >
                               My Profile
                             </NavLink>
 
                             <NavLink
-                              to="/bookings"
-                              className="block px-4 py-2 text-sm text-[#1E3A5F] hover:bg-slate-50"
-                              onClick={() => setIsProfileOpen(false)}
-                            >
-                              My Bookings
-                            </NavLink>
-
-                            <NavLink
-                              to="customer/settings"
-                              className="block px-4 py-2 text-sm text-[#1E3A5F] hover:bg-slate-50"
+                              to="/customer/settings"
+                              className="block px-4 py-2 text-sm text-[var(--wd-primary)] hover:bg-[var(--wd-surface-muted)]"
                               onClick={() => setIsProfileOpen(false)}
                             >
                               Settings
@@ -211,30 +223,34 @@ const Header = () => {
               </div>
 
               {/* Mobile menu button */}
-              <button
-                className="lg:hidden inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 hover:bg-slate-50 transition"
-                onClick={() => setIsMenuOpen((p) => !p)}
-                aria-label="Toggle menu"
-                type="button"
-              >
-                <div className="flex flex-col gap-1.5">
-                  <span
-                    className={`block w-6 h-0.5 bg-[#1E3A5F] transition-transform ${
-                      isMenuOpen ? "rotate-45 translate-y-2" : ""
-                    }`}
-                  />
-                  <span
-                    className={`block w-6 h-0.5 bg-[#1E3A5F] transition-opacity ${
-                      isMenuOpen ? "opacity-0" : ""
-                    }`}
-                  />
-                  <span
-                    className={`block w-6 h-0.5 bg-[#1E3A5F] transition-transform ${
-                      isMenuOpen ? "-rotate-45 -translate-y-2" : ""
-                    }`}
-                  />
-                </div>
-              </button>
+              <div className="flex items-center gap-2 lg:hidden">
+                {isLoggedIn && isCustomer && <NotificationBell />}
+
+                <button
+                  className="inline-flex items-center justify-center rounded-xl border border-[var(--wd-border)] bg-white px-3 py-2 hover:bg-[var(--wd-surface-muted)] transition"
+                  onClick={() => setIsMenuOpen((p) => !p)}
+                  aria-label="Toggle menu"
+                  type="button"
+                >
+                  <div className="flex flex-col gap-1.5">
+                    <span
+                      className={`block h-0.5 w-6 bg-[var(--wd-primary)] transition-transform ${
+                        isMenuOpen ? "rotate-45 translate-y-2" : ""
+                      }`}
+                    />
+                    <span
+                      className={`block h-0.5 w-6 bg-[var(--wd-primary)] transition-opacity ${
+                        isMenuOpen ? "opacity-0" : ""
+                      }`}
+                    />
+                    <span
+                      className={`block h-0.5 w-6 bg-[var(--wd-primary)] transition-transform ${
+                        isMenuOpen ? "-rotate-45 -translate-y-2" : ""
+                      }`}
+                    />
+                  </div>
+                </button>
+              </div>
             </div>
           </div>
         </nav>
@@ -305,9 +321,9 @@ const Header = () => {
                 ) : (
                   <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                     <div className="flex items-center gap-3">
-                      {user?.image ? (
+                      {effectiveUser?.image ? (
                         <img
-                          src={user.image}
+                          src={effectiveUser.image}
                           alt="Profile"
                           className="h-11 w-11 rounded-full object-cover border border-slate-200"
                         />
@@ -333,13 +349,6 @@ const Header = () => {
                         className="w-full rounded-xl bg-white border border-slate-200 py-2 text-center font-semibold text-[#1E3A5F]"
                       >
                         My Profile
-                      </NavLink>
-
-                      <NavLink
-                        to="/bookings"
-                        className="w-full rounded-xl bg-white border border-slate-200 py-2 text-center font-semibold text-[#1E3A5F]"
-                      >
-                        My Bookings
                       </NavLink>
 
                       <button

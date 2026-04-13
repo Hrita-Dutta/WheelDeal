@@ -1,40 +1,93 @@
-import React from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import React, { useCallback, useEffect, useState } from "react";
+import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import {
   Home,
   Users,
   Car,
-  Calendar,
-  DollarSign,
-  Star,
+  MessageSquare,
   Bell,
   Settings,
   LogOut,
   User,
 } from "lucide-react";
 import { useDispatch } from "react-redux";
+import axios from "axios";
 import { logout } from "../../../features/auth/authSlice";
 
+const API_BASE = "http://localhost:8080/api";
+
 const linkClass = ({ isActive }) =>
-  `block w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-1 transition-colors ${
-    isActive ? "bg-white text-[#FF6D3A]" : "text-gray-400 hover:bg-[#112237] "
+  `wd-panel-link ${
+    isActive ? "wd-panel-link-active" : ""
   }`;
 
 const AdminSidebar = () => {
   const dispatch = useDispatch();
   const nav = useNavigate();
+  const location = useLocation();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const fetchUnreadCount = useCallback(async () => {
+    try {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+
+      const res = await axios.get(`${API_BASE}/notifications/unread-count`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      setUnreadCount(res.data.count || 0);
+    } catch (err) {
+      console.log("Failed to fetch unread notification count");
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUnreadCount();
+  }, [fetchUnreadCount, location.pathname]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchUnreadCount();
+    }, 10000);
+
+    const handleWindowFocus = () => {
+      fetchUnreadCount();
+    };
+
+    const handleNotificationsUpdated = () => {
+      fetchUnreadCount();
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener(
+      "notifications-updated",
+      handleNotificationsUpdated,
+    );
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener(
+        "notifications-updated",
+        handleNotificationsUpdated,
+      );
+    };
+  }, [fetchUnreadCount]);
 
   const handleLogout = () => {
     dispatch(logout());
     nav("/login");
   };
   return (
-    <div className="w-56 bg-[#1E3A5F] min-h-screen  p-4 flex flex-col">
+    <div className="wd-panel-sidebar">
       {/* Logo */}
       <div className="mb-8">
-        <h1 className="text-2xl font-bold">
+        <h1 className="wd-panel-brand">
           <span className="text-white">Admin</span>
-          <span className="text-[#FF6D3A]">Panel</span>
+          <span className="text-[var(--wd-accent)]">Panel</span>
         </h1>
       </div>
 
@@ -55,24 +108,22 @@ const AdminSidebar = () => {
           <span className="text-sm font-medium">Vehicles</span>
         </NavLink>
 
-        <NavLink to="/admin/bookings" className={linkClass}>
-          <Calendar size={18} />
-          <span className="text-sm font-medium">Bookings</span>
-        </NavLink>
-
-        <NavLink to="/admin/earnings" className={linkClass}>
-          <DollarSign size={18} />
-          <span className="text-sm font-medium">Earnings</span>
-        </NavLink>
-
         <NavLink to="/admin/reviews" className={linkClass}>
-          <Star size={18} />
+          <MessageSquare size={18} />
           <span className="text-sm font-medium">Reviews</span>
         </NavLink>
 
-        <NavLink to="/admin/moderation" className={linkClass}>
+        <NavLink to="/admin/notifications" className={linkClass}>
           <Bell size={18} />
-          <span className="text-sm font-medium">Moderation</span>
+          <div className="flex items-center justify-between w-full">
+            <span className="text-sm font-medium">Notifications</span>
+
+            {unreadCount > 0 && (
+              <span className="wd-panel-badge ml-2">
+                {unreadCount}
+              </span>
+            )}
+          </div>
         </NavLink>
 
         <NavLink to="/admin/profile" className={linkClass}>
@@ -89,7 +140,7 @@ const AdminSidebar = () => {
       {/* Logout */}
       <button
         onClick={handleLogout}
-        className="flex items-center gap-3 px-4 py-3 text-red-400 hover:bg-slate-800 rounded-lg transition-colors"
+        className="wd-panel-logout"
       >
         <LogOut size={18} />
         <span className="text-sm font-medium">Logout</span>

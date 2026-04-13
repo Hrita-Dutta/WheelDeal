@@ -1,10 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import { useSelector } from "react-redux";
+import { useNavigate } from "react-router-dom";
 import {
   ResponsiveContainer,
   LineChart,
   Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -14,9 +17,24 @@ import {
   Cell,
   Legend,
 } from "recharts";
+import { BadgeDollarSign, CarFront, ShieldCheck, Users, UserRoundCheck } from "lucide-react";
+
+const API_BASE = "http://localhost:8080/api";
+
+const formatMoney = (value) => `NPR ${Number(value || 0).toLocaleString()}`;
+const formatPercent = (value) => `${Number(value || 0).toFixed(1)}%`;
+
+const formatDateRange = (startDate, endDate) => {
+  if (!startDate || !endDate) return "—";
+  return `${new Date(startDate).toLocaleDateString()} - ${new Date(
+    endDate,
+  ).toLocaleDateString()}`;
+};
 
 const AdminDashboard = () => {
+  const nav = useNavigate();
   const tokenFromRedux = useSelector((state) => state.auth.token);
+  const userFromRedux = useSelector((state) => state.auth.user);
   const token = tokenFromRedux || localStorage.getItem("token");
 
   const [dashboard, setDashboard] = useState({
@@ -32,107 +50,96 @@ const AdminDashboard = () => {
       totalBookings: 0,
       completedBookings: 0,
       pendingBookings: 0,
+      acceptedBookings: 0,
+      cancelledBookings: 0,
+      rejectedBookings: 0,
+      paidBookings: 0,
+      refundedBookings: 0,
       totalRevenue: 0,
+      refundedAmount: 0,
+      netRevenue: 0,
+      cancellationRate: 0,
     },
     recentUsers: [],
     recentBookings: [],
     bookingTrend: [],
+    revenueTrend: [],
     vehicleApprovalData: [],
+    bookingStatusData: [],
+    paymentMethodData: [],
+    topVehicles: [],
+    cityDemand: [],
   });
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const fetchDashboard = async () => {
-    if (!token) {
-      setError("Token missing. Please login again.");
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setError("");
-
-      const res = await axios.get("http://localhost:8080/api/admin/dashboard", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      setDashboard(res.data);
-    } catch (err) {
-      setError(err.response?.data?.message || err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const fetchDashboard = async () => {
+      if (!token) {
+        setError("Token missing. Please login again.");
+        return;
+      }
+
+      try {
+        setLoading(true);
+        setError("");
+
+        const res = await axios.get(`${API_BASE}/admin/dashboard`, {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        setDashboard(res.data);
+      } catch (err) {
+        setError(err.response?.data?.message || err.message);
+      } finally {
+        setLoading(false);
+      }
+    };
+
     fetchDashboard();
-  }, []);
+  }, [token]);
 
-  const stats = useMemo(() => {
-    const s = dashboard.stats || {};
-    return [
-      { label: "Total Users", value: s.totalUsers || 0 },
-      { label: "Total Vehicles", value: s.totalVehicles || 0 },
-      { label: "Total Bookings", value: s.totalBookings || 0 },
-      {
-        label: "Total Revenue",
-        value: `Rs. ${Number(s.totalRevenue || 0).toLocaleString()}`,
-      },
-    ];
-  }, [dashboard]);
+  const stats = dashboard.stats || {};
 
-  const userSummary = useMemo(() => {
-    const s = dashboard.stats || {};
-    return [
-      { label: "Owners", value: s.totalOwners || 0, color: "text-blue-600" },
-      {
-        label: "Customers",
-        value: s.totalCustomers || 0,
-        color: "text-orange-600",
-      },
-      { label: "Admins", value: s.totalAdmins || 0, color: "text-violet-600" },
-    ];
-  }, [dashboard]);
+  const statCards = [
+    {
+      label: "Total Users",
+      value: stats.totalUsers || 0,
+      icon: Users,
+    },
+    {
+      label: "Total Vehicles",
+      value: stats.totalVehicles || 0,
+      icon: CarFront,
+    },
+    {
+      label: "Total Bookings",
+      value: stats.totalBookings || 0,
+      icon: UserRoundCheck,
+    },
+    {
+      label: "Net Revenue",
+      value: formatMoney(stats.netRevenue || 0),
+      icon: BadgeDollarSign,
+    },
+  ];
 
-  const vehicleSummary = useMemo(() => {
-    const s = dashboard.stats || {};
-    return [
-      {
-        label: "Pending Approval",
-        value: s.pendingVehicles || 0,
-        color: "text-yellow-600",
-      },
-      {
-        label: "Approved",
-        value: s.approvedVehicles || 0,
-        color: "text-green-600",
-      },
-      {
-        label: "Rejected",
-        value: s.rejectedVehicles || 0,
-        color: "text-red-600",
-      },
-    ];
-  }, [dashboard]);
+  const approvalSummaryDetail = useMemo(() => {
+    return `${stats.approvedVehicles || 0} approved · ${stats.rejectedVehicles || 0} rejected`;
+  }, [stats]);
 
-  const bookingSummary = useMemo(() => {
-    const s = dashboard.stats || {};
-    return [
-      {
-        label: "Completed",
-        value: s.completedBookings || 0,
-        color: "text-green-600",
-      },
-      {
-        label: "Pending",
-        value: s.pendingBookings || 0,
-        color: "text-yellow-600",
-      },
-    ];
-  }, [dashboard]);
+  const revenueHealthDetail = useMemo(() => {
+    return `${formatMoney(stats.totalRevenue || 0)} paid · ${formatMoney(stats.refundedAmount || 0)} refunded`;
+  }, [stats]);
+
+  const visibleRecentUsers = useMemo(() => {
+    return (dashboard.recentUsers || []).filter(
+      (user) => String(user.role || "").toLowerCase() !== "admin",
+    );
+  }, [dashboard.recentUsers]);
 
   const getRoleStyle = (role) => {
     if (role === "owner") return "bg-blue-100 text-blue-700";
@@ -164,219 +171,411 @@ const AdminDashboard = () => {
       case "rejected":
         return "bg-red-100 text-red-700";
       case "cancelled":
-        return "bg-gray-100 text-gray-700";
+        return "bg-slate-100 text-slate-700";
       default:
         return "bg-slate-100 text-slate-700";
     }
   };
 
-  const PIE_COLORS = ["#22c55e", "#f59e0b", "#ef4444"];
-
-  return (
-    <div className="flex-1 p-8 bg-gray-50 min-h-screen">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold text-slate-800">
-          Dashboard Overview
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Monitor users, vehicles, bookings, and platform activity
-        </p>
-      </div>
-
-      {loading && (
-        <div className="bg-white rounded-xl p-4 shadow-sm border border-slate-200 mb-6 text-slate-600">
+  if (loading) {
+    return (
+      <div className="flex-1 min-h-screen bg-gray-50 p-8">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           Loading dashboard...
         </div>
-      )}
+      </div>
+    );
+  }
 
-      {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 shadow-sm mb-6 text-rose-700">
+  if (error) {
+    return (
+      <div className="flex-1 min-h-screen bg-gray-50 p-8">
+        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-rose-700">
           {error}
         </div>
-      )}
-
-      {/* Top Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mb-8">
-        {stats.map((stat, index) => (
-          <div
-            key={index}
-            className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm"
-          >
-            <p className="text-sm text-slate-500 mb-2">{stat.label}</p>
-            <p className="text-3xl font-bold text-slate-800">{stat.value}</p>
-          </div>
-        ))}
       </div>
+    );
+  }
 
-      {/* Summary Panels */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-800 mb-5">
-            User Summary
-          </h2>
-          <div className="space-y-4">
-            {userSummary.map((item, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between border-b last:border-b-0 pb-3 last:pb-0"
-              >
-                <span className="text-sm text-slate-500">{item.label}</span>
-                <span className={`text-lg font-bold ${item.color}`}>
-                  {item.value}
-                </span>
+  return (
+    <div className="flex-1 min-h-screen bg-[#f3f5f7] p-5 md:p-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        <section className="rounded-[28px] bg-[linear-gradient(135deg,#1E3A5F_0%,#355b86_100%)] p-6 text-white shadow-sm md:p-7">
+          <div className="grid gap-5 xl:grid-cols-[1.25fr_0.75fr]">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-300">
+                Admin Dashboard
+              </p>
+              <h1 className="mt-3 text-3xl font-bold text-white">
+                {`Welcome${userFromRedux?.firstName ? `, ${userFromRedux.firstName}` : ""}`}
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-200">
+                Monitor platform users, approval queues, bookings, and overall
+                platform activity from one place.
+              </p>
+
+              <div className="mt-5 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => nav("/admin/users")}
+                  className="rounded-xl bg-white px-5 py-3 text-sm font-semibold text-[#1E3A5F] transition hover:bg-slate-100"
+                >
+                  Manage Users
+                </button>
+                <button
+                  type="button"
+                  onClick={() => nav("/admin/vehicles")}
+                  className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                >
+                  Review Vehicles
+                </button>
               </div>
-            ))}
-          </div>
-        </div>
+            </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-800 mb-5">
-            Vehicle Approval
-          </h2>
-          <div className="space-y-4">
-            {vehicleSummary.map((item, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between border-b last:border-b-0 pb-3 last:pb-0"
-              >
-                <span className="text-sm text-slate-500">{item.label}</span>
-                <span className={`text-lg font-bold ${item.color}`}>
-                  {item.value}
-                </span>
-              </div>
-            ))}
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+              <InfoCard
+                hero
+                label="Approval Queue"
+                value={`${stats.pendingVehicles || 0} pending`}
+                detail={approvalSummaryDetail}
+              />
+              <InfoCard
+                hero
+                label="Revenue Summary"
+                value={formatMoney(stats.netRevenue || 0)}
+                detail={revenueHealthDetail}
+              />
+            </div>
           </div>
-        </div>
+        </section>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-lg font-bold text-slate-800 mb-5">
-            Booking Summary
-          </h2>
-          <div className="space-y-4">
-            {bookingSummary.map((item, index) => (
-              <div
-                key={index}
-                className="flex items-center justify-between border-b last:border-b-0 pb-3 last:pb-0"
-              >
-                <span className="text-sm text-slate-500">{item.label}</span>
-                <span className={`text-lg font-bold ${item.color}`}>
-                  {item.value}
-                </span>
-              </div>
-            ))}
+        <section className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+          {statCards.map((card) => (
+            <StatCard key={card.label} {...card} />
+          ))}
+        </section>
+
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          <div className="xl:col-span-2 rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5">
+              <h2 className="text-xl font-bold text-slate-800">
+                Revenue Trend
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Paid revenue across recent months
+              </p>
+            </div>
+
+            <div className="h-80 rounded-2xl bg-slate-50 p-3">
+              {dashboard.revenueTrend?.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dashboard.revenueTrend}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="month" fontSize={12} tickLine={false} />
+                    <YAxis fontSize={12} tickLine={false} />
+                    <Tooltip
+                      formatter={(value) => [formatMoney(value), "Revenue"]}
+                    />
+                    <Bar
+                      dataKey="revenue"
+                      fill="#FF6D3A"
+                      radius={[8, 8, 0, 0]}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                  No revenue trend data available
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Graphs */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-8">
-        <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold text-slate-800">
-              Monthly Booking Trend
-            </h2>
-            <p className="text-sm text-slate-500">
-              Booking growth over recent months
+          <div className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5">
+              <h2 className="text-xl font-bold text-slate-800">
+                Payment Mix
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Payment choices across all bookings
+              </p>
+            </div>
+
+            <div className="h-80 rounded-2xl bg-slate-50 p-3">
+              {dashboard.paymentMethodData?.some((item) => item.value > 0) ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={dashboard.paymentMethodData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={55}
+                      outerRadius={95}
+                      paddingAngle={4}
+                      dataKey="value"
+                    >
+                      {dashboard.paymentMethodData.map((entry, index) => {
+                        const colors = ["#1E3A5F", "#FF6D3A", "#cbd5e1"];
+                        return (
+                          <Cell
+                            key={entry.name || index}
+                            fill={colors[index % colors.length]}
+                          />
+                        );
+                      })}
+                    </Pie>
+                    <Tooltip />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                  No payment mix data available
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-3">
+          <div className="xl:col-span-2 rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5">
+              <h2 className="text-xl font-bold text-slate-800">
+                Booking Status Distribution
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                A clearer view of booking outcomes and platform flow
+              </p>
+            </div>
+
+            <div className="h-80 rounded-2xl bg-slate-50 p-3">
+              {dashboard.bookingStatusData?.some((item) => item.value > 0) ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={dashboard.bookingStatusData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" fontSize={12} tickLine={false} />
+                    <YAxis allowDecimals={false} fontSize={12} tickLine={false} />
+                    <Tooltip formatter={(value) => [value, "Bookings"]} />
+                    <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                      {dashboard.bookingStatusData.map((entry, index) => {
+                        const colorMap = {
+                          Pending: "#f59e0b",
+                          Accepted: "#3b82f6",
+                          Completed: "#22c55e",
+                          Cancelled: "#64748b",
+                          Rejected: "#ef4444",
+                        };
+
+                        return (
+                          <Cell
+                            key={entry.name || index}
+                            fill={colorMap[entry.name] || "#1E3A5F"}
+                          />
+                        );
+                      })}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-slate-500">
+                  No booking status data available
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-[28px] border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="mb-5">
+              <h2 className="text-xl font-bold text-slate-800">
+                Report Highlights
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Quick insights from your current platform data
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <InfoCard
+                label="Paid Bookings"
+                value={stats.paidBookings || 0}
+                detail={`${stats.refundedBookings || 0} refunded after payment`}
+              />
+              <InfoCard
+                label="Accepted vs Pending"
+                value={`${stats.acceptedBookings || 0} / ${stats.pendingBookings || 0}`}
+                detail="Accepted bookings compared with requests still waiting"
+              />
+              <InfoCard
+                label="Cancellation Rate"
+                value={formatPercent(stats.cancellationRate || 0)}
+                detail={`${stats.cancelledBookings || 0} bookings cancelled so far`}
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="grid grid-cols-1 gap-6 xl:grid-cols-2">
+          <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
+            <div className="px-6 py-5 border-b border-slate-200">
+              <h2 className="text-xl font-bold text-slate-800">Top Vehicles</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Most-booked vehicles with revenue and trip outcomes
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px]">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left">
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Vehicle
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Bookings
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Completed
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Cancelled
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Revenue
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard.topVehicles?.length > 0 ? (
+                    dashboard.topVehicles.map((vehicle) => (
+                      <tr
+                        key={vehicle.vehicleId}
+                        className="border-b border-slate-100 last:border-b-0"
+                      >
+                        <td className="px-6 py-4 text-sm font-semibold text-slate-800">
+                          {vehicle.title}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-700">
+                          {vehicle.bookings}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-700">
+                          {vehicle.completedTrips}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-700">
+                          {vehicle.cancelledTrips}
+                        </td>
+                        <td className="px-6 py-4 text-sm font-semibold text-slate-800">
+                          {formatMoney(vehicle.revenue)}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="5" className="px-6 py-8 text-center text-slate-500">
+                        No vehicle performance data available
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
+            <div className="px-6 py-5 border-b border-slate-200">
+              <h2 className="text-xl font-bold text-slate-800">
+                Demand by City
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Booking demand and paid revenue across pickup cities
+              </p>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[640px]">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left">
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      City
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Bookings
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Revenue
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard.cityDemand?.length > 0 ? (
+                    dashboard.cityDemand.map((city) => (
+                      <tr
+                        key={city.city}
+                        className="border-b border-slate-100 last:border-b-0"
+                      >
+                        <td className="px-6 py-4 text-sm font-semibold text-slate-800">
+                          {city.city}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-slate-700">
+                          {city.bookings}
+                        </td>
+                        <td className="px-6 py-4 text-sm font-semibold text-slate-800">
+                          {formatMoney(city.revenue)}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan="3" className="px-6 py-8 text-center text-slate-500">
+                        No city demand data available
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
+          <div className="px-6 py-5 border-b border-slate-200">
+            <h2 className="text-xl font-bold text-slate-800">Recent Users</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Newest users and their current account state
             </p>
           </div>
-
-          <div className="h-80">
-            {dashboard.bookingTrend?.length > 0 ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={dashboard.bookingTrend}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="month" />
-                  <YAxis allowDecimals={false} />
-                  <Tooltip formatter={(value) => [value, "Bookings"]} />
-                  <Line
-                    type="monotone"
-                    dataKey="bookings"
-                    stroke="#f97316"
-                    strokeWidth={3}
-                    dot={{ r: 4 }}
-                    activeDot={{ r: 6 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-sm text-slate-500">
-                No booking trend data available
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <div className="mb-4">
-            <h2 className="text-xl font-bold text-slate-800">
-              Vehicle Approval Status
-            </h2>
-            <p className="text-sm text-slate-500">
-              Approved, pending, and rejected vehicles
-            </p>
-          </div>
-
-          <div className="h-80">
-            {dashboard.vehicleApprovalData?.some((item) => item.value > 0) ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={dashboard.vehicleApprovalData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={95}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {dashboard.vehicleApprovalData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${index}`}
-                        fill={PIE_COLORS[index % PIE_COLORS.length]}
-                      />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
-            ) : (
-              <div className="h-full flex items-center justify-center text-sm text-slate-500">
-                No vehicle approval data available
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Recent Users + Recent Bookings */}
-      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-        <div className="xl:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-xl font-bold text-slate-800 mb-6">
-            Recent Users
-          </h2>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-188">
+            <table className="w-full min-w-[760px]">
               <thead>
-                <tr className="text-left text-sm text-slate-500 border-b">
-                  <th className="pb-3 font-medium">Name</th>
-                  <th className="pb-3 font-medium">Email</th>
-                  <th className="pb-3 font-medium">Role</th>
-                  <th className="pb-3 font-medium">Status</th>
+                <tr className="border-b border-slate-200 bg-slate-50 text-left">
+                  <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                    Name
+                  </th>
+                  <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                    Email
+                  </th>
+                  <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                    Role
+                  </th>
+                  <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                    Status
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {dashboard.recentUsers?.length > 0 ? (
-                  dashboard.recentUsers.map((user) => (
-                    <tr key={user.id} className="border-b last:border-b-0">
-                      <td className="py-4 font-medium text-slate-700">
+                {visibleRecentUsers.length > 0 ? (
+                  visibleRecentUsers.map((user) => (
+                    <tr
+                      key={user.id}
+                      className="border-b border-slate-100 last:border-b-0"
+                    >
+                      <td className="px-6 py-4 text-sm font-semibold text-slate-800">
                         {user.firstName} {user.lastName}
                       </td>
-                      <td className="py-4 text-slate-600 text-sm">
+                      <td className="px-6 py-4 text-sm text-slate-700">
                         {user.email}
                       </td>
-                      <td className="py-4">
+                      <td className="px-6 py-4">
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-medium ${getRoleStyle(
                             user.role,
@@ -385,7 +584,7 @@ const AdminDashboard = () => {
                           {user.role}
                         </span>
                       </td>
-                      <td className="py-4">
+                      <td className="px-6 py-4">
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-medium ${getUserStatusStyle(
                             user.status,
@@ -398,7 +597,7 @@ const AdminDashboard = () => {
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="4" className="py-8 text-center text-slate-500">
+                    <td colSpan="4" className="px-6 py-8 text-center text-slate-500">
                       No users found
                     </td>
                   </tr>
@@ -406,51 +605,129 @@ const AdminDashboard = () => {
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-          <h2 className="text-xl font-bold text-slate-800 mb-6">
-            Recent Bookings
-          </h2>
-
-          <div className="space-y-4">
-            {dashboard.recentBookings?.length > 0 ? (
-              dashboard.recentBookings.map((booking) => (
-                <div
-                  key={booking.id}
-                  className="border border-slate-200 rounded-xl p-4"
-                >
-                  <div className="font-semibold text-slate-800">
-                    {booking.vehicle?.title || "Vehicle"}
-                  </div>
-                  <div className="text-sm text-slate-500 mt-1">
-                    {booking.customer?.firstName} {booking.customer?.lastName}
-                  </div>
-                  <div className="text-sm text-slate-500 mt-1">
-                    {booking.startDate} - {booking.endDate}
-                  </div>
-                  <div className="flex items-center justify-between mt-3">
-                    <span className="font-semibold text-emerald-600">
-                      Rs. {Number(booking.grandTotal || 0).toLocaleString()}
-                    </span>
-                    <span
-                      className={`px-3 py-1 rounded-full text-xs font-medium ${getBookingStatusStyle(
-                        booking.status,
-                      )}`}
-                    >
-                      {booking.status}
-                    </span>
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-slate-500">
-                No recent bookings found.
+        <section className="overflow-hidden rounded-[28px] border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col items-start justify-between gap-3 border-b border-slate-200 px-6 py-5 md:flex-row md:items-center">
+            <div>
+              <h2 className="text-xl font-bold text-slate-800">
+                Recent Bookings
+              </h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Latest booking activity across the platform
               </p>
-            )}
+            </div>
+
           </div>
+
+          {dashboard.recentBookings?.length === 0 ? (
+            <div className="p-8 text-center text-slate-500">
+              No recent bookings found.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[920px]">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-left">
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Booking
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Vehicle
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Customer
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Dates
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Amount
+                    </th>
+                    <th className="px-6 py-4 text-sm font-semibold text-slate-600">
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {dashboard.recentBookings.map((booking) => (
+                    <tr
+                      key={booking.id}
+                      className="border-b border-slate-100 last:border-b-0"
+                    >
+                      <td className="px-6 py-4 text-sm font-semibold text-slate-800">
+                        #{booking.id}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-700">
+                        {booking.vehicle?.title || "Vehicle"}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-700">
+                        {booking.customer?.firstName} {booking.customer?.lastName}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-slate-600">
+                        {formatDateRange(booking.startDate, booking.endDate)}
+                      </td>
+                      <td className="px-6 py-4 text-sm font-semibold text-slate-800">
+                        {formatMoney(booking.grandTotal)}
+                      </td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-medium ${getBookingStatusStyle(
+                            booking.status,
+                          )}`}
+                        >
+                          {booking.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+};
+
+const StatCard = ({ label, value, icon: Icon }) => {
+  return (
+    <div className="rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-slate-500">{label}</p>
+          <p className="mt-2 text-2xl font-bold text-slate-800">{value}</p>
+        </div>
+        <div className="rounded-2xl bg-slate-100 p-3 text-[#1E3A5F]">
+          <Icon size={18} />
         </div>
       </div>
+    </div>
+  );
+};
+
+const InfoCard = ({ label, value, detail, hero = false }) => {
+  return (
+    <div
+      className={
+        hero
+          ? "rounded-[24px] border border-white/10 bg-white/10 p-5 backdrop-blur-sm"
+          : "rounded-[24px] border border-slate-200 bg-white p-5 shadow-sm"
+      }
+    >
+      <p
+        className={`text-xs font-semibold uppercase tracking-[0.18em] ${hero ? "text-slate-300" : "text-slate-400"}`}
+      >
+        {label}
+      </p>
+      <p className={`mt-2 text-base font-bold ${hero ? "text-white" : "text-slate-900"}`}>
+        {value}
+      </p>
+      <p className={`mt-1 text-sm ${hero ? "text-slate-200" : "text-slate-500"}`}>
+        {detail}
+      </p>
     </div>
   );
 };

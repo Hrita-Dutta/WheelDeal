@@ -28,6 +28,11 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: true,
       },
 
+      link: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+
       isRead: {
         type: DataTypes.BOOLEAN,
         allowNull: false,
